@@ -208,10 +208,10 @@ const TicketCardComponent: FC<TicketCardProps> = ({
 
           {/* Expandable Bus Details Drawer (kept inside white main section) */}
           {isExpanded && (
-            <div className="px-4 sm:px-5 py-3.5 border-t border-[#EAE8E4] bg-surface-2/50 space-y-2.5 text-[13px] text-ink rounded-bl-none md:rounded-bl-2xl">
+            <div className="px-4 sm:px-5 py-3.5 border-t border-[#EAE8E4] bg-surface-2/50 space-y-2.5 text-[13px] text-ink rounded-bl-none md:rounded-bl-2xl animate-modal-backdrop-in">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <div className="text-xs font-bold text-brand">Boarding &amp; pickup note</div>
+                  <div className="text-xs font-bold text-brand">Boarding &amp; pickup point</div>
                   <p className="text-ink-muted mt-0.5">
                     {ticket.originStation} — {ticket.originDetails}
                   </p>
@@ -226,7 +226,8 @@ const TicketCardComponent: FC<TicketCardProps> = ({
                   </p>
                   <p className="text-ink-muted text-xs mt-1">
                     {ticket.busType} •{' '}
-                    {ticket.operatorType === 'government' ? 'Government fleet' : 'Private operator'}
+                    {ticket.operatorType === 'government' ? 'Government fleet' : 'Private operator'} •{' '}
+                    <span className="font-bold text-brand">{formatInr(ticket.price)}</span>
                   </p>
                 </div>
               </div>
@@ -302,3 +303,59 @@ const TicketCardComponent: FC<TicketCardProps> = ({
 };
 
 export const TicketCard = memo(TicketCardComponent);
+
+export const TicketCardSkeleton: FC<{ variant?: TicketCardVariant }> = ({
+  variant = 'peach',
+}) => {
+  const stubBgClass = variant === 'peach' ? 'bg-[#FFF5EB]' : 'bg-[#EEF5FD]';
+  return (
+    <div
+      aria-hidden="true"
+      className="relative bg-surface rounded-2xl border border-[#EAE8E4] shadow-xs animate-pulse"
+    >
+      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,78fr)_minmax(192px,22fr)]">
+        <div className="bg-surface rounded-t-2xl md:rounded-l-2xl md:rounded-tr-none flex flex-col justify-between min-w-0">
+          <div className="p-4 sm:px-5 sm:py-4">
+            <div className="ticket-main-grid">
+              <div className="ticket-operator-cell flex items-start gap-3">
+                <div className="w-11 h-11 rounded-xl bg-surface-3 shrink-0" />
+                <div className="space-y-2 flex-1">
+                  <div className="h-4 w-36 rounded bg-surface-3" />
+                  <div className="h-3 w-24 rounded bg-surface-2" />
+                  <div className="h-3 w-16 rounded bg-surface-2" />
+                </div>
+              </div>
+              <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] md:contents items-center gap-3">
+                <div className="space-y-2">
+                  <div className="h-6 w-16 rounded bg-surface-3" />
+                  <div className="h-3 w-28 rounded bg-surface-2" />
+                </div>
+                <div className="h-3 w-20 rounded bg-surface-2 mx-auto" />
+                <div className="space-y-2">
+                  <div className="h-6 w-16 rounded bg-surface-3" />
+                  <div className="h-3 w-28 rounded bg-surface-2" />
+                </div>
+              </div>
+            </div>
+          </div>
+          <div className="mx-4 sm:mx-5 py-3 border-t border-[#EAE8E4] flex items-center justify-between">
+            <div className="h-3 w-40 rounded bg-surface-2" />
+            <div className="h-3 w-20 rounded bg-surface-2" />
+          </div>
+        </div>
+
+        <div
+          className={`relative md:border-l border-t md:border-t-0 border-dashed border-[#D3D5DC] rounded-b-2xl md:rounded-r-2xl md:rounded-bl-none px-4 py-4 flex md:flex-col items-center md:items-stretch justify-between md:justify-center gap-3 ${stubBgClass}`}
+        >
+          <span className="hidden md:block ticket-notch-top" />
+          <span className="hidden md:block ticket-notch-bottom" />
+          <div className="space-y-1.5">
+            <div className="h-7 w-20 rounded bg-surface-3/80" />
+            <div className="h-3 w-16 rounded bg-surface-3/60" />
+          </div>
+          <div className="h-10 w-28 md:w-full rounded-xl bg-[#FC7728]/35" />
+        </div>
+      </div>
+    </div>
+  );
+};

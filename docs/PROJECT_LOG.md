@@ -1063,7 +1063,125 @@
   - `npm --prefix frontend run lint && npm --prefix frontend run build`: 0 errors, 0 warnings (`290ms`).
   - Dynamic Chrome test verified `/results` defaults to live `Asia/Kolkata` today, shifts dates cleanly via `Next dates`, and rolls forward automatically to `+1 day` when system `Date` advances to tomorrow.
 
+## Phase 38 - Seat Selection Modal Dynamic Fare & Availability Sync Fix (2026-12-01)
+- **Problem**: When clicking `View seats` on updated search-result cards (`inventory.ts`), `SeatSelectionModal.tsx` displayed `Total Fare: ₹0` before seat clicks with no per-seat price rendered on seats (`showPrice` omitted), used hardcoded `36 Seats` / `18` / `20` deck availability counts, relied on loose `busType` string matching for Upper Deck vs Seater detection, and invented a `1.25x` fallback discount when `originalPrice` was absent.
+- **Files Changed**:
+  - `frontend/src/features/results/SeatSelectionModal.tsx`:
+    - Derived `unitPrice` (`ticket.price`) and optional `unitOriginalPrice` (`ticket.originalPrice > ticket.price`) directly from the selected `BusTicket`, eliminating hardcoded `749` and synthetic `1.25x` discount fallbacks.
+    - Enabled `showPrice` on selectable `<BusSeat>` items (`space-y-4` row spacing) and added live `₹{unitPrice} / seat` badges in both the Journey Details card and the Summary Fare section (displaying `Seat Fare` immediately upon opening even with `0` seats selected, then `Total Fare` + exact savings once seats are picked).
+    - Replaced hardcoded `36 Seats` / `Upper Deck 18` / `Lower Deck 20` values with `buildDeckRows(...)` keyed by `ticket.id`, `ticket.seatsLeft`, `isSleeperBus` (`coachTypeId`), and `initialSelectedSeatIds` so selectable seats and single-deck (`AC Seater` / `Non-AC Seater`) vs dual-deck (`AC Sleeper`) layouts accurately reflect the bus card.
+  - `frontend/src/pages/ResultsPage.tsx`: Added deterministic `key` (`${selectedBusForModal.id}::${editingSeatIds.join(',')}`) to `<SeatSelectionModal>` so switching tickets or dates resets seat state cleanly.
+- **Verification**:
+  - `npx --prefix frontend eslint frontend/src/features/results/SeatSelectionModal.tsx frontend/src/pages/ResultsPage.tsx`: 0 errors, 0 warnings.
+  - `npm --prefix frontend run build`: Built cleanly in `293ms`.
 
+## Phase 39 - Enter Passenger Details Checkout Page & Stitch Design Integration (2026-12-01)
+- **Design Source**: Imported via Stitch MCP from project `9772835342865580419`:
+  - Desktop Screen: `5e1c16845f0944a0b305d51204a4d84a` ("One Go Bus - Enter Passenger Details (Desktop)")
+  - Mobile Screen: `6ac0376c5c8a410882eda4ff2754ac0d` ("One Go Bus - Enter Passenger Details (Mobile)")
+- **Files Created / Modified**:
+  - `frontend/src/features/booking/bookingDraft.ts`: Added typed `BookingDraft`, `PassengerFormEntry`, `BookingContactInfo`, `SavedTraveller` models with `sessionStorage` draft/checkout persistence, Indian 10-digit mobile normalization, and per-user saved co-travellers helpers.
+  - `frontend/src/features/booking/JourneySummaryCard.tsx`: Built `DesktopJourneySummaryCard` (perforated white ticket with `passengers_details_page-hero.webp` evening Kolkata bus banner over `#09213E` scrim, vertical pickup/drop-off timeline, seat chips, peach total fare box, and `Continue to payment →` CTA) and `MobileCollapsibleSummary` (`< lg` expandable route header accordion).
+  - `frontend/src/pages/PassengerDetailsPage.tsx`: Implemented `/booking/passenger-details` with 3-step checkout stepper (`✓ Seats` — `2 Passenger details` — `3 Payment`), `← Back to seats`, per-seat dynamic Traveller cards (`Full name`, `Age`, `Gender`), 1-click `Import from profile` + saved co-traveller quick-fill pills when signed in, `Sign in for saved travellers →` redirect-preserving link when signed out, `Booking contact` (`+91` 10-digit mobile, optional email, WhatsApp updates opt-in), accessible validation + focus-on-first-error, mobile sticky bottom fare bar, and verified payment handoff preview modal.
+  - `frontend/src/pages/ResultsPage.tsx`: Wired `SeatSelectionModal` `Continue` button (`handleConfirmSeatBooking`) to persist `BookingDraft` and navigate to `/booking/passenger-details` (preloading chunk on modal open and restoring `reopenTicket`/`reopenSeatIds` on `← Back to seats`).
+  - `frontend/src/App.tsx`, `frontend/src/components/layout/AppLayout.tsx`, `frontend/src/index.css`: Registered lazy `/booking/passenger-details` route, omitted marketing footer on `/booking/*`, and added `.checkout-notch-left` / `.checkout-notch-right` ticket perforation utilities.
+- **Verification**:
+  - `npx --prefix frontend eslint frontend/src/pages/PassengerDetailsPage.tsx frontend/src/features/booking/JourneySummaryCard.tsx frontend/src/features/booking/JourneySummaryBannerSvg.tsx frontend/src/features/booking/bookingDraft.ts frontend/src/pages/ResultsPage.tsx frontend/src/components/layout/AppLayout.tsx frontend/src/App.tsx`: 0 errors, 0 warnings.
+  - `npm --prefix frontend run build`: Built cleanly (`2274` modules transformed in `349ms`, lazy `PassengerDetailsPage` chunk `35.56 kB` / gzip `8.77 kB`).
+
+## Phase 41 - Profile 6-Person Saved Travellers Roster & Grounded Travel Preferences (2026-12-01)
+- **Objective**: Redesign the `Travel Preferences` tab in `ProfilePage.tsx` around actual One Go Bus checkout capabilities: remove the Student Privilege Concession Pass and unplanned Dispatch & Journey Communication toggles (WhatsApp Live GPS & SMS 30-Minute Alert), keep `Preferred Seat Position & Deck`, add up to **6 saved co-travellers** (`Name`, `Age`, `Gender`) linked directly to `PassengerDetailsPage.tsx` auto-fill, and add grounded West Bengal coach comfort & boarding hub defaults.
+- **Files Created / Modified**:
+  - `frontend/src/utils/tokenStorage.ts`: Added `StoredSavedTraveller`, `savedTravellers`, `coachPreference`, and `preferredBoardingHub` fields to `StoredUser`.
+  - `frontend/src/features/profile/SavedTravellersCard.tsx`: Built interactive 6-person passenger roster card (`0 / 6 Saved` counter, engaging checkout pre-fill banner, `Add Myself` & `Add Traveller` inline forms, edit/remove actions, light cream-peach/ice-blue styling).
+  - `frontend/src/pages/ProfilePage.tsx`: Replaced `Travel & Bus Comfort` section with `Saved Travellers & Booking Preferences`, removed `Student Pass Active` hero badge and unplanned notification/concession blocks, kept `Preferred Seat Position & Deck`, and added `Preferred Coach Comfort` + `Preferred Kolkata Boarding Point`.
+  - `frontend/src/features/booking/bookingDraft.ts` & `frontend/src/pages/PassengerDetailsPage.tsx`: Updated `getSavedTravellersForUser` and `handleImportFromProfile` so saved co-travellers from Profile populate `Passenger 1..N` (`fullName`, `age`, `gender`) directly during checkout.
+
+## Phase 40 - Clean Light-Mode CheckoutStepper in SeatSelectionModal & PassengerDetailsPage (2026-12-01)
+- **Objective**: Remove the stepper from `ResultsPage.tsx` to preserve clean search-results vertical space, simplify `CheckoutStepper.tsx` to a light, professional, non-gradient theme (removing dark navy capsules and heavy gradients), and embed it cleanly inside `SeatSelectionModal.tsx`'s header alongside `PassengerDetailsPage.tsx`.
+- **Files Modified**:
+  - `frontend/src/features/booking/CheckoutStepper.tsx`: Redesigned with restrained light-mode tokens (`#FFF5EC` soft warm active pill, `#FC7728` step circle, `#ECFDF5`/`#059669` completed checkmarks, `#E2E5E9` hairline connectors) and dual variants (`variant="inline"` for `SeatSelectionModal` header; `variant="card"` centered below floating `Navbar` on `PassengerDetailsPage` with `pt-5 sm:pt-6` clearance).
+  - `frontend/src/features/results/SeatSelectionModal.tsx`: Embedded `<CheckoutStepper variant="inline" currentStep="seats" />` centered in the modal header (`lg:grid-cols-[1fr_auto_1fr]`) between `One Go Bus | Choose your seats` and the close button (with a clean centered sub-row on `< lg`).
+  - `frontend/src/pages/ResultsPage.tsx`: Removed `CheckoutStepper` completely so `/results` opens compactly without extra top padding.
+
+## Phase 42 - PostgreSQL Persistence for Profile, Travel Preferences & Saved Travellers (2026-12-02)
+- **Objective**: Connect `ProfilePage` (Personal Information, Travel Preferences, and up to 6 Saved Travellers) end-to-end to the Java 25 / Spring Boot 4.1.2 backend and PostgreSQL (`V4` Flyway migration) so preferences and co-travellers persist reliably across logout, page reloads, and re-login.
+- **Backend Files Created / Modified**:
+  - `backend/src/main/resources/db/migration/V4__create_user_preferences_and_saved_travellers.sql`: Altered `users` (`gender`, `emergency_contact_name`, `emergency_contact_phone`, `seat_preference`, `coach_preference`, `preferred_boarding_hub`, `avatar_url`) and created `saved_travellers` (`id`, `user_id` FK -> `users(id) ON DELETE CASCADE`, `full_name`, `age`, `gender`, `sort_order`, `created_at`) with index `idx_saved_travellers_user_order`.
+  - `backend/src/main/java/com/smartbus/auth/entity/User.java`: Mapped the 7 new user profile/preference columns and default `@PrePersist` values.
+  - `backend/src/main/java/com/smartbus/profile/entity/SavedTraveller.java` & `backend/src/main/java/com/smartbus/profile/repository/SavedTravellerRepository.java`: Created JPA entity and ordered lookup/delete queries.
+  - `backend/src/main/java/com/smartbus/profile/dto/`: Added immutable validated Java `record` DTOs (`SavedTravellerDto`, `UserProfileResponse`, `UpdatePersonalProfileRequest`, `UpdateTravelPreferencesRequest`).
+  - `backend/src/main/java/com/smartbus/profile/service/UserProfileService.java` & `backend/src/main/java/com/smartbus/profile/controller/UserProfileController.java`: Implemented `GET /api/v1/users/me`, `PUT /api/v1/users/me/personal`, and `PUT /api/v1/users/me/preferences` with `Controller -> Service -> Repository` separation and `<= 6` saved travellers enforcement.
+  - `backend/src/test/java/com/smartbus/profile/UserProfileControllerTest.java`: Added 5 `@WebMvcTest` specs verifying authenticated profile retrieval, unauthenticated 401/403 guard, personal updates, preferences sync, and `> 6` saved travellers validation rejection (`400`).
+- **Frontend Files Created / Modified**:
+  - `frontend/src/api/profileApi.ts`: Created `fetchMyProfile`, `updatePersonalProfile`, `updateTravelPreferences`, `mapProfileToStoredUser`, and `hydrateStoredUserFromAuth` sending Bearer JWT + `HttpOnly` cookie credentials.
+  - `frontend/src/context/AuthContext.tsx`, `frontend/src/pages/LoginPage.tsx`, `frontend/src/pages/RegisterPage.tsx`: Hydrated full DB profile, preferences, and saved travellers on mount, email sign-in, phone OTP verification, and registration.
+  - `frontend/src/pages/ProfilePage.tsx`: Synced Personal Details save, immediate Saved Travellers add/edit/delete persistence, and Travel Preferences save directly to PostgreSQL with loading states and error handling.
+
+## Phase 43 - Per-Passenger Database Profile & Preferences Dropdown with Duplicate Lockout (2026-12-02)
+- **Objective**: Upgrade `/booking/passenger-details` so saved travellers and account details are fetched strictly from the PostgreSQL backend API (`GET /api/v1/users/me`) without `localStorage` co-traveller fallbacks, scope top-right `Import from profile` exclusively to the registered user, and add a clean pop-up dropdown on every passenger card (`Passenger 1`, `Passenger 2`, ...) with strict duplicate profile lockout.
+- **Files Created / Modified**:
+  - `frontend/src/features/booking/bookingDraft.ts`: Removed `localStorage` co-traveller helpers (`getSavedTravellersForUser`, `persistRecentTravellers`) and added `ImportableProfileOption` & `buildImportableOptionsFromProfile(profile)`.
+  - `frontend/src/features/booking/PassengerImportDropdown.tsx`: Built per-passenger pop-up dropdown grouped into `From My Profile` and `Saved Preferences`, displaying `Selected` / `Used in P{N}` badges, disabled duplicate items, GPU-composited pop-up transition, and `Clear Passenger {N}` slot release.
+  - `frontend/src/pages/PassengerDetailsPage.tsx`: Wired direct `fetchMyProfile()` DB fetch on mount, per-passenger `<PassengerImportDropdown />` selectors, account-only `handleImportFromProfile`, and dynamic `claimedByKey` duplicate prevention across all seat slots.
+  - `docs/Docs.md`, `docs/PROJECT_LOG.md`: Documented Phase 43 checkout enhancements.
+
+## Phase 44 - West Bengal Bus Catalog Relational Schema, CSV Validation & Neon Postgres Ingestion (2026-12-02)
+- **Objective**: Audit the 4 West Bengal CSV datasets (`stops`, `routes`, `bus_overview`, `route_stops`), normalize formatting quirks (`₹` currency symbols, comma-formatted integers `1,440`, `SRC-` vs `SRC_`), design normalized relational tables in PostgreSQL, push them via Flyway, and expose verified read-only catalog APIs.
+- **Data Audit Summary**:
+  - `stops.csv`: `360` stops with valid West Bengal coordinates (`lat` 21.5632–27.0685, `lon` 86.9749–89.4485), 0 duplicate `stop_id`s.
+  - `routes.csv` & `bus_overview.csv`: `236` routes and `236` bus services across `15` operators (`Government` and `Private`), 0 missing origin/destination stop FKs; noted 1 minor status difference on `RT_DIR_WBTC_BAB_DIG` (`VERIFIED` in `routes` vs `PARTIAL` in `bus_overview`).
+  - `route_stops.csv`: `698` ordered stops covering `101` routes (`1..N` contiguous with 0 sequence gaps and 0 orphan IDs); the remaining `135` `KTRP_*` routes had no rows in the provided `route_stops` dataset and can be added later idempotently.
+- **Files Created / Modified**:
+  - `backend/seed-data/`: Stored normalized `stops.csv`, `routes.csv`, `bus_overview.csv`, `route_stops.csv`.
+  - `backend/src/main/resources/db/migration/V5__create_bus_catalog_tables.sql`: Created `bus_operators`, `bus_stops`, `bus_routes`, `bus_services`, `bus_route_stops` with FKs, coordinate precision (`NUMERIC(9,6)`), check constraints, and composite indexes.
+  - `backend/src/main/resources/db/migration/V6__seed_west_bengal_bus_catalog.sql`: Idempotent SQL seed (`ON CONFLICT ... DO UPDATE`) populating `15` operators, `360` stops, `236` routes, `236` services, and `698` ordered route stops.
+  - `backend/src/main/java/com/smartbus/catalog/`: Added entities, Spring Data JPA repositories (`BusStopRepository`, `BusServiceRepository`, `BusRouteStopRepository`, `BusRouteRepository`, `BusOperatorRepository`), `record` DTOs, `BusCatalogService`, and `BusCatalogController` (`/api/v1/catalog/stats`, `/stops`, `/routes`, `/routes/{routeId}/stops`).
+  - `backend/src/main/java/com/smartbus/config/SecurityConfig.java`: Permitted public GET access to `/api/v1/catalog/**`.
+  - `backend/src/test/java/com/smartbus/catalog/BusCatalogControllerTest.java`: Added 4 `@WebMvcTest` specs verifying catalog endpoints.
+- **Verification**:
+  - Applied Flyway `V5` and `V6` onto live Neon PostgreSQL `18.7` (`Successfully applied 2 migrations to schema "public", now at version v6`); Hibernate `ddl-auto: validate` passed across all entities.
+  - Live HTTP verification returned `{"operators":15,"stops":360,"routes":236,"services":236,"routeStops":698}` plus verified coordinate, AC-route filter, Government filter (`28` routes), and ordered route-stop queries.
+
+## Phase 45 - Dynamic Database-Backed Routes Directory & Pagination (2026-12-02)
+- **Objective**: Replace the static 6-card route list on `/routes` (`RoutesPage.tsx`) with live PostgreSQL data loaded from Spring Boot (`/api/v1/catalog/routes/paged`, `/stats`, and `/routes/{routeId}/stops`), ranking the top 6 popular routes on Page 1 with server-side pagination (`40` pages across `236` routes), search/category filtering, and interactive GPS stop inspection.
+- **Backend Files Created / Modified**:
+  - `backend/src/main/java/com/smartbus/catalog/dto/BusRouteSummaryDto.java` & `PagedBusRoutesResponse.java`: Added `originDistrict`/`destinationDistrict` and immutable pagination envelope record.
+  - `backend/src/main/java/com/smartbus/catalog/repository/BusServiceRepository.java`: Added native SQL `LIMIT/OFFSET` `findPagedCatalogRoutes` query ranking Express/Intercity, `VERIFIED`, and AC corridors first with `tier`, `serviceType`, `isAc`, and `q` filters.
+  - `backend/src/main/java/com/smartbus/catalog/service/BusCatalogService.java` & `BusCatalogController.java`: Exposed `GET /api/v1/catalog/routes/paged`.
+  - `backend/src/test/java/com/smartbus/catalog/BusCatalogControllerTest.java`: Added unit/MockMvc coverage for `/api/v1/catalog/routes/paged`.
+- **Frontend Files Created / Modified**:
+  - `frontend/src/api/catalogApi.ts`: Typed API client (`fetchCatalogStats`, `fetchPagedCatalogRoutes`, `fetchCatalogRouteStops`) and duration/frequency/corridor formatters.
+  - `frontend/src/features/routes/RouteStopsModal.tsx`: Light-mode interactive modal displaying ordered stops, locality/district, Boarding/Drop-off pills, Google Maps GPS links, and `Search Buses →` CTA.
+  - `frontend/src/pages/RoutesPage.tsx`: Replaced static array completely with live DB network stats, search + preset filters (`All Routes`, `Express & Intercity`, `AC Coaches`, `Government`, `AC Commuter`, `Kolkata City & Mini`), 6-card responsive grid adhering strictly to `index.css` light palette tokens, and numbered pagination controls.
+
+## Phase 46 - One Go Bus Route Explorer v1.0.1 & Stop/City Disambiguation (2026-12-02)
+- **Objective**: Separate Route Explorer (`/routes`) cleanly from Home/Results date-based trip booking (`/` & `/results`) so riders can answer *"Which routes serve my stop or city, where do they go, and where can I get on or off?"* without fare-led clutter, stale resource 500s, or district/city conflation.
+- **Database & Backend Changes**:
+  - `backend/src/main/resources/db/migration/V7__add_city_mappings_and_route_explorer_indexes.sql`: Added `bus_cities` (`18` reviewed city entries) & `bus_stop_cities` relational mapping without silently treating districts as cities, plus lower-case route number & category indexes.
+  - `backend/src/main/java/com/smartbus/common/exception/GlobalExceptionHandler.java` & `ResourceNotFoundException.java`: Mapped `NoResourceFoundException` and `ResourceNotFoundException` to HTTP `404` instead of catch-all `500`.
+  - `backend/src/main/java/com/smartbus/catalog/`: Added `BusCity`, `BusStopCity`, `BusCityRepository`, `RouteExplorerMapper`, `BusOperatorDto`, `CatalogSuggestionsResponse`, `BusRouteDetailDto`, `GET /api/v1/catalog/suggestions`, `GET /api/v1/catalog/operators`, `GET /api/v1/catalog/routes/{routeId}`, and extended `GET /api/v1/catalog/routes/paged` with `stopId`, `cityId`, `district`, `operatorId`, `routeIds`, bulk stop-preview loading, `matchReason`, and `matchedStopBoardingLabel`.
+  - `backend/src/test/java/com/smartbus/catalog/BusCatalogControllerTest.java`: Added coverage for suggestions, operators, stop-permission summaries, route detail, and 404 route handling (`25` tests run, `0` failures, `1` skipped).
+- **Frontend Route Explorer v1.0.1 Changes**:
+  - `frontend/src/api/catalogApi.ts`: Added typed suggestion, operator, paged explorer, and route detail client contracts (`fetchCatalogSuggestions`, `fetchCatalogOperators`, `fetchCatalogRouteDetail`).
+  - `frontend/src/features/routes/RouteExplorerSearch.tsx`: Single `Search by bus number, stop or city` combobox with grouped keyboard-accessible autocomplete (`Route`, `Stop`, `City`, `District`), stale-request cancellation, and independent service tier / operator / AC filters.
+  - `frontend/src/features/routes/RouteCard.tsx`: Endpoint-led directional cards (`Origin → Destination`, humanized direction label, match reason & boarding/drop-off chip, listed stop preview, and single `View route` action without price/booking card clutter).
+  - `frontend/src/features/routes/RouteDetailModal.tsx` (replacing `RouteStopsModal.tsx`): Shareable `?routeId=...` detail modal styled with warm cream & soft orange accents (`#FFF7F0` → `#FFFFFF` header, `#FBF9F5` canvas), GPU-accelerated open/close transitions (`animate-modal-backdrop-in/out`, `animate-modal-scale-in/out`), body scroll lock, compact segmented opposite-direction switcher, concise vertical ordered stop timeline (`Boarding only` / `Drop-off only` pills without repetitive copy), on-demand map pin toggle, and secondary city-pair `Find buses for a date` handoff limited strictly to supported corridors in `inventory.ts`.
+  - `frontend/src/pages/RoutesPage.tsx`: Updated heading (`Explore bus routes`), added `Featured routes` (curated editor picks + Kolkata → Siliguri corridor shortcut) when unfiltered and prioritized search results when filtering.
+
+## Phase 47 - Database-Backed Bus Search Results & Dynamic Fare Calendar (2026-12-02)
+- **Objective**: Replace the static `ROUTE_FIXTURES` array in `frontend/src/features/results/inventory.ts` with live PostgreSQL data queried from Spring Boot (`/api/v1/catalog/trips/search` & `/api/v1/catalog/trips/fare-calendar`), preserving the exact `ResultsPage` & `TicketCard` visual design, ratings, and default card amenities while computing fares, schedules, endpoints, price range bounds, sorting (`Price: Low to High` / `High to Low`), operator filter options, and `TicketCardSkeleton` loading structure dynamically.
+- **Backend Changes**:
+  - `backend/src/main/java/com/smartbus/catalog/dto/`: Added immutable `BusTripResultDto`, `TripSearchResponse`, and `TripFareCalendarItemDto` Java `record`s.
+  - `backend/src/main/java/com/smartbus/catalog/repository/BusCityRepository.java`, `BusStopRepository.java`, `BusRouteRepository.java`: Added endpoint resolution (`findStopIdsByCityNameTerm`, `findStopIdsByNameOrLocality`) and directional trip lookup (`findTripsByStopSets`) matching direct origin→destination routes as well as ordered `pickup_allowed`→`dropoff_allowed` multi-stop segments, sorted by `min_fare_inr ASC`.
+  - `backend/src/main/java/com/smartbus/catalog/service/TripSearchService.java` & `BusCatalogController.java`: Added `GET /api/v1/catalog/trips/search` and `GET /api/v1/catalog/trips/fare-calendar`.
+  - `backend/src/main/java/com/smartbus/catalog/service/RouteExplorerMapper.java`: Expanded supported corridor handoffs (`Siliguri -> Kolkata`, `Kolkata <-> Durgapur`, `Kolkata <-> Asansol`, `Haldia -> Kolkata`, etc.).
+  - `backend/src/test/java/com/smartbus/catalog/BusCatalogControllerTest.java`: Added `@WebMvcTest` specs for `/trips/search` and `/trips/fare-calendar` (`27` tests run, `0` failures, `1` skipped).
+- **Frontend Changes**:
+  - `frontend/src/features/results/inventory.ts` & `types.ts`: Replaced static fixtures with `fetchDeparturesForSearch`, `fetchDateFareSummaries`, and DB-to-`BusTicket` mapping (preserving default operator ratings and `Wi-Fi / Charging / Water` card amenities).
+  - `frontend/src/features/results/FilterSidebar.tsx`: Built operator filter list dynamically from returned database services.
+  - `frontend/src/features/results/TicketCard.tsx`: Added `TicketCardSkeleton` shimmer cards matching the exact 78fr/22fr layout seam and formatted all PostgreSQL route details (endpoints, via corridor, coach type, fleet type, formatted fare) cleanly inside the `Bus details >` drawer.
+  - `frontend/src/pages/ResultsPage.tsx`: Added `Price: Low to High` / `Price: High to Low` sorting, asynchronous PostgreSQL date strip fare summaries, and 3-card `TicketCardSkeleton` loading state without altering any visual design.
 
 
 

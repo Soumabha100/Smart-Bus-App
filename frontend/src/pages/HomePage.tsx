@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { parseJourneyDateInput } from '../features/results/journeyDate';
+import { fetchCatalogLocations, type CatalogLocationOption } from '../api/catalogApi';
+import { getTodayKolkataIso, parseJourneyDateInput } from '../features/results/journeyDate';
 import heroBg from '../assets/hero_bussathi_compact.webp';
 import exploreBus from '../assets/explore_bus.webp';
 import exploreVoucher from '../assets/explore_voucher.webp';
@@ -9,6 +10,8 @@ import exploreQr from '../assets/explore_qr.webp';
 import exploreStudents from '../assets/explore_students.webp';
 
 interface BengalCity {
+  id: string;
+  kind: string;
   city: string;
   terminal: string;
   region: string;
@@ -22,17 +25,24 @@ interface ChatMessage {
   isDeal?: boolean;
 }
 
-const BENGAL_CITIES: BengalCity[] = [
-  { city: 'Kolkata', terminal: 'Esplanade / Babughat / Karunamoyee', region: 'Kolkata Metro', icon: 'directions_bus' },
-  { city: 'Howrah', terminal: 'Howrah Station / Nabanna Terminus', region: 'Howrah', icon: 'train' },
-  { city: 'Durgapur', terminal: 'City Centre Bus Terminus / Muchipara', region: 'P. Bardhaman', icon: 'location_city' },
-  { city: 'Asansol', terminal: 'SBSTC Bus Stand / Chelidanga', region: 'P. Bardhaman', icon: 'commute' },
-  { city: 'Siliguri', terminal: 'Tenzing Norgay Bus Terminus / Junction', region: 'North Bengal', icon: 'landscape' },
-  { city: 'Digha', terminal: 'Digha Old Bus Stand / New Digha', region: 'Coastal', icon: 'beach_access' },
-  { city: 'Malda', terminal: 'Rathbari Terminus / English Bazar', region: 'Central Bengal', icon: 'history_edu' },
-  { city: 'Bolpur / Santiniketan', terminal: 'Prantik Bus Stop / Jamboni', region: 'Birbhum', icon: 'palette' },
-  { city: 'Haldia', terminal: 'City Centre Bus Terminal / Durgachak', region: 'Purba Medinipur', icon: 'anchor' },
-];
+function isoToLocalDate(iso: string): Date {
+  return new Date(
+    Number(iso.slice(0, 4)),
+    Number(iso.slice(5, 7)) - 1,
+    Number(iso.slice(8, 10))
+  );
+}
+
+function mapLocationToBengalCity(loc: CatalogLocationOption): BengalCity {
+  return {
+    id: loc.id,
+    kind: loc.kind,
+    city: loc.name,
+    terminal: loc.terminal,
+    region: loc.region,
+    icon: loc.kind === 'CITY' ? 'location_city' : 'directions_bus',
+  };
+}
 
 const TIME_OPTIONS = [
   'Anytime',
@@ -62,29 +72,23 @@ export const HomePage: React.FC = () => {
     budget?: number;
   } | null) || {};
 
-  const initialFromCity = searchParams.get('from') || navPrefill.from || 'Kolkata';
-  const initialToCity = searchParams.get('to') || navPrefill.to || 'Siliguri';
+  const initialFromCity = searchParams.get('from') || navPrefill.from || '';
+  const initialToCity = searchParams.get('to') || navPrefill.to || '';
   const initialDateIso = parseJourneyDateInput(searchParams.get('date') || navPrefill.date);
-  const initialDateObj = initialDateIso
-    ? new Date(
-        Number(initialDateIso.slice(0, 4)),
-        Number(initialDateIso.slice(5, 7)) - 1,
-        Number(initialDateIso.slice(8, 10))
-      )
-    : new Date(2026, 10, 17);
+  const initialTodayIso = getTodayKolkataIso();
+  const initialDateObj = isoToLocalDate(initialDateIso || initialTodayIso);
 
   // ─────────────────────────────────────────────────────────────
-  // 1. SEARCH FORM STATES
+  // 1. SEARCH FORM STATES (DATABASE-DRIVEN LOCATIONS & LIVE DATE)
   // ─────────────────────────────────────────────────────────────
+  const [dbLocations, setDbLocations] = useState<BengalCity[]>([]);
   const [fromCity, setFromCity] = useState(initialFromCity);
   const [fromSub, setFromSub] = useState(
-    BENGAL_CITIES.find((c) => c.city.toLowerCase().startsWith(initialFromCity.toLowerCase()))?.terminal ||
-      'Esplanade / Babughat'
+    initialFromCity ? 'Selected departure' : 'Select boarding city or terminal'
   );
   const [toCity, setToCity] = useState(initialToCity);
   const [toSub, setToSub] = useState(
-    BENGAL_CITIES.find((c) => c.city.toLowerCase().startsWith(initialToCity.toLowerCase()))?.terminal ||
-      'Old Bus Stand'
+    initialToCity ? 'Selected destination' : 'Select destination city or terminal'
   );
 
   const [fromDropdownOpen, setFromDropdownOpen] = useState(false);
@@ -93,9 +97,10 @@ export const HomePage: React.FC = () => {
   const [toSearch, setToSearch] = useState('');
   const [isSwapping, setIsSwapping] = useState(false);
 
-  // Calendar states (17 Nov 2026 default or restored from Edit search)
+  // Calendar states (auto-synced to live current Asia/Kolkata date unless manually changed)
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date>(initialDateObj);
+  const [hasManualDate, setHasManualDate] = useState(Boolean(initialDateIso));
   const [displayedYear, setDisplayedYear] = useState(initialDateObj.getFullYear());
   const [displayedMonth, setDisplayedMonth] = useState(initialDateObj.getMonth());
 
@@ -132,6 +137,55 @@ export const HomePage: React.FC = () => {
   const timeContainerRef = useRef<HTMLDivElement>(null);
   const chatStreamRef = useRef<HTMLDivElement>(null);
   const searchSectionRef = useRef<HTMLDivElement>(null);
+
+  // Fetch live cities and stops from PostgreSQL catalog for From / To selectors
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchCatalogLocations(controller.signal)
+      .then((items) => {
+        if (controller.signal.aborted) return;
+        const mapped = items.map(mapLocationToBengalCity);
+        setDbLocations(mapped);
+        if (initialFromCity) {
+          const matchFrom = mapped.find(
+            (x) => x.city.toLowerCase() === initialFromCity.toLowerCase()
+          );
+          if (matchFrom) setFromSub(matchFrom.terminal);
+        }
+        if (initialToCity) {
+          const matchTo = mapped.find(
+            (x) => x.city.toLowerCase() === initialToCity.toLowerCase()
+          );
+          if (matchTo) setToSub(matchTo.terminal);
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [initialFromCity, initialToCity]);
+
+  // Keep default journey date automatically synced to current Asia/Kolkata date
+  useEffect(() => {
+    if (hasManualDate) return;
+    const syncLiveDate = () => {
+      const todayIso = getTodayKolkataIso();
+      setSelectedDate((prev) => {
+        const prevIso = `${prev.getFullYear()}-${String(prev.getMonth() + 1).padStart(2, '0')}-${String(prev.getDate()).padStart(2, '0')}`;
+        if (prevIso === todayIso) return prev;
+        const nextDate = isoToLocalDate(todayIso);
+        setDisplayedYear(nextDate.getFullYear());
+        setDisplayedMonth(nextDate.getMonth());
+        return nextDate;
+      });
+    };
+    window.addEventListener('focus', syncLiveDate);
+    document.addEventListener('visibilitychange', syncLiveDate);
+    const intervalId = window.setInterval(syncLiveDate, 60_000);
+    return () => {
+      window.removeEventListener('focus', syncLiveDate);
+      document.removeEventListener('visibilitychange', syncLiveDate);
+      window.clearInterval(intervalId);
+    };
+  }, [hasManualDate]);
 
   // Close dropdowns on outside click
   useEffect(() => {
@@ -183,9 +237,9 @@ export const HomePage: React.FC = () => {
     const tempCity = fromCity;
     const tempSub = fromSub;
     setFromCity(toCity);
-    setFromSub(toSub);
+    setFromSub(toCity ? toSub : 'Select boarding city or terminal');
     setToCity(tempCity);
-    setToSub(tempSub);
+    setToSub(tempCity ? tempSub : 'Select destination city or terminal');
     setFromDropdownOpen(false);
     setToDropdownOpen(false);
     setTimeout(() => setIsSwapping(false), 300);
@@ -200,6 +254,16 @@ export const HomePage: React.FC = () => {
 
   const handleTriggerSearch = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (!fromCity.trim()) {
+      setFromDropdownOpen(true);
+      setToDropdownOpen(false);
+      return;
+    }
+    if (!toCity.trim()) {
+      setToDropdownOpen(true);
+      setFromDropdownOpen(false);
+      return;
+    }
     const dateIso = formatDateIso(selectedDate);
     const params = new URLSearchParams({
       from: fromCity,
@@ -235,9 +299,9 @@ export const HomePage: React.FC = () => {
     }
   };
 
-  // Calendar logic
+  // Calendar logic anchored to current Asia/Kolkata date
   const handleDatePreset = (preset: 'today' | 'tomorrow' | 'plus2' | 'weekend') => {
-    const base = new Date(2026, 10, 17); // 17 Nov 2026 demo base
+    const base = isoToLocalDate(getTodayKolkataIso());
     const target = new Date(base);
     if (preset === 'tomorrow') {
       target.setDate(base.getDate() + 1);
@@ -249,6 +313,7 @@ export const HomePage: React.FC = () => {
       if (diff <= 0) diff += 7;
       target.setDate(base.getDate() + diff);
     }
+    setHasManualDate(preset !== 'today');
     setDisplayedYear(target.getFullYear());
     setDisplayedMonth(target.getMonth());
     setSelectedDate(target);
@@ -330,15 +395,15 @@ export const HomePage: React.FC = () => {
   const totalCells = firstDayOfWeek + daysInCurrentMonth;
   const trailingCells = (7 - (totalCells % 7)) % 7;
 
-  // Filtered Cities
-  const filteredFromCities = BENGAL_CITIES.filter(
+  // Filtered Cities & Stops from PostgreSQL catalog
+  const filteredFromCities = dbLocations.filter(
     (c) =>
       c.city.toLowerCase().includes(fromSearch.toLowerCase()) ||
       c.terminal.toLowerCase().includes(fromSearch.toLowerCase()) ||
       c.region.toLowerCase().includes(fromSearch.toLowerCase())
   );
 
-  const filteredToCities = BENGAL_CITIES.filter(
+  const filteredToCities = dbLocations.filter(
     (c) =>
       c.city.toLowerCase().includes(toSearch.toLowerCase()) ||
       c.terminal.toLowerCase().includes(toSearch.toLowerCase()) ||
@@ -462,7 +527,13 @@ export const HomePage: React.FC = () => {
                       </div>
                       <div className="min-w-0">
                         <span className="block text-[8.5px] sm:text-[9px] text-[#556987] font-bold uppercase tracking-wider leading-tight">FROM</span>
-                        <p className="text-[13.5px] sm:text-[14px] text-[#001B3E] font-extrabold truncate leading-tight">{fromCity}</p>
+                        <p
+                          className={`text-[13.5px] sm:text-[14px] truncate leading-tight ${
+                            fromCity ? 'text-[#001B3E] font-extrabold' : 'text-[#64748B] font-semibold'
+                          }`}
+                        >
+                          {fromCity || 'Enter From'}
+                        </p>
                         <p className="text-[9.5px] sm:text-[10px] text-[#64748B] font-medium truncate leading-tight">{fromSub}</p>
                       </div>
                     </div>
@@ -499,9 +570,9 @@ export const HomePage: React.FC = () => {
                             key={c}
                             type="button"
                             onClick={() => {
-                              const found = BENGAL_CITIES.find((x) => x.city === c);
+                              const found = dbLocations.find((x) => x.city === c);
                               setFromCity(c);
-                              if (found) setFromSub(found.terminal);
+                              setFromSub(found ? found.terminal : c);
                               setFromDropdownOpen(false);
                             }}
                             className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#EAF3FF] text-[#2058C5] hover:bg-[#2058C5] hover:text-white transition-colors cursor-pointer"
@@ -511,11 +582,11 @@ export const HomePage: React.FC = () => {
                         ))}
                       </div>
 
-                      {/* City List */}
+                      {/* City & Stop List */}
                       <div className="max-h-60 overflow-y-auto flex flex-col gap-1 pr-1">
-                        {filteredFromCities.map((item) => (
+                        {filteredFromCities.slice(0, 60).map((item) => (
                           <div
-                            key={item.city}
+                            key={item.id}
                             onClick={() => {
                               setFromCity(item.city);
                               setFromSub(item.terminal);
@@ -581,7 +652,13 @@ export const HomePage: React.FC = () => {
                       </div>
                       <div className="min-w-0">
                         <span className="block text-[8.5px] sm:text-[9px] text-[#556987] font-bold uppercase tracking-wider leading-tight">TO</span>
-                        <p className="text-[13.5px] sm:text-[14px] text-[#001B3E] font-extrabold truncate leading-tight">{toCity}</p>
+                        <p
+                          className={`text-[13.5px] sm:text-[14px] truncate leading-tight ${
+                            toCity ? 'text-[#001B3E] font-extrabold' : 'text-[#64748B] font-semibold'
+                          }`}
+                        >
+                          {toCity || 'Enter To'}
+                        </p>
                         <p className="text-[9.5px] sm:text-[10px] text-[#64748B] font-medium truncate leading-tight">{toSub}</p>
                       </div>
                     </div>
@@ -613,15 +690,14 @@ export const HomePage: React.FC = () => {
                       {/* Popular Tags */}
                       <div className="flex flex-wrap items-center gap-1.5 pt-1 pb-1 border-b border-[#E2E8F0]">
                         <span className="text-[11px] font-bold text-[#64748B] uppercase tracking-wider mr-1">Popular:</span>
-                        {['Siliguri', 'Digha', 'Malda', 'Santiniketan'].map((c) => (
+                        {['Siliguri', 'Digha', 'Malda', 'Haldia'].map((c) => (
                           <button
                             key={c}
                             type="button"
                             onClick={() => {
-                              const targetCity = c === 'Santiniketan' ? 'Bolpur / Santiniketan' : c;
-                              const found = BENGAL_CITIES.find((x) => x.city.includes(targetCity));
-                              setToCity(targetCity);
-                              if (found) setToSub(found.terminal);
+                              const found = dbLocations.find((x) => x.city.toLowerCase() === c.toLowerCase());
+                              setToCity(found ? found.city : c);
+                              setToSub(found ? found.terminal : c);
                               setToDropdownOpen(false);
                             }}
                             className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#FFF0DF] text-[#FF7900] hover:bg-[#FF7900] hover:text-white transition-colors cursor-pointer"
@@ -631,11 +707,11 @@ export const HomePage: React.FC = () => {
                         ))}
                       </div>
 
-                      {/* City List */}
+                      {/* City & Stop List */}
                       <div className="max-h-60 overflow-y-auto flex flex-col gap-1 pr-1">
-                        {filteredToCities.map((item) => (
+                        {filteredToCities.slice(0, 60).map((item) => (
                           <div
-                            key={item.city}
+                            key={item.id}
                             onClick={() => {
                               setToCity(item.city);
                               setToSub(item.terminal);
@@ -798,6 +874,7 @@ export const HomePage: React.FC = () => {
                               key={`day-${dayNum}`}
                               type="button"
                               onClick={() => {
+                                setHasManualDate(true);
                                 setSelectedDate(cellDate);
                                 setCalendarOpen(false);
                               }}

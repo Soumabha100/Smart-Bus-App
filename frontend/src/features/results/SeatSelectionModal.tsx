@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { BusTicket } from './types';
 import { BusSeat, type SeatStatus } from '../../components/ui/BusSeat';
+import { CheckoutStepper } from '../booking/CheckoutStepper';
 import onegoLuxuryCoachImg from '../../assets/onego-luxury-coach.png';
 import howrahBridgeImg from '../../assets/howrah-bridge-sunrise.jpg';
 
@@ -45,6 +46,74 @@ interface RowLayout {
   left2: SeatLayoutItem;
   right1: SeatLayoutItem;
   right2: SeatLayoutItem;
+}
+
+const ROWS_PER_DECK = 9;
+const SEATS_PER_ROW = 4;
+const DECK_CAPACITY = ROWS_PER_DECK * SEATS_PER_ROW;
+const WOMEN_SLOT_INDICES = new Set([3, 6, 17, 18, 34]);
+// Spread available seats naturally across window, middle, and front/mid rows
+const AVAILABILITY_PRIORITY_ORDER = [
+  0, 3, 4, 7, 8, 11, 12, 15, 16, 19, 20, 23, 24, 27, 28, 31, 32, 35,
+  1, 2, 5, 6, 9, 10, 13, 14, 17, 18, 21, 22, 25, 26, 29, 30, 33, 34,
+];
+
+function hashSeed(input: string): number {
+  let h = 0;
+  for (let i = 0; i < input.length; i += 1) {
+    h = (h * 31 + input.charCodeAt(i)) >>> 0;
+  }
+  return h;
+}
+
+function buildDeckRows(
+  prefix: 'L' | 'U',
+  targetAvailableCount: number,
+  seedKey: string,
+  preservedSeatIds: Set<string>
+): { rows: RowLayout[]; availableCount: number } {
+  const clampedTarget = Math.min(DECK_CAPACITY, Math.max(0, targetAvailableCount));
+  const ids = Array.from({ length: DECK_CAPACITY }, (_, i) => `${prefix}${i + 1}`);
+  const availableIndices = new Set<number>();
+
+  // Guarantee any previously selected seats remain selectable
+  ids.forEach((id, idx) => {
+    if (preservedSeatIds.has(id)) {
+      availableIndices.add(idx);
+    }
+  });
+
+  const offset = hashSeed(`${seedKey}:${prefix}`) % AVAILABILITY_PRIORITY_ORDER.length;
+  for (let step = 0; step < AVAILABILITY_PRIORITY_ORDER.length; step += 1) {
+    if (availableIndices.size >= clampedTarget) break;
+    const slotIdx =
+      AVAILABILITY_PRIORITY_ORDER[(step + offset) % AVAILABILITY_PRIORITY_ORDER.length];
+    availableIndices.add(slotIdx);
+  }
+
+  const items: SeatLayoutItem[] = ids.map((id, idx) => {
+    if (!availableIndices.has(idx)) {
+      return { id, defaultStatus: 'booked' };
+    }
+    return {
+      id,
+      defaultStatus: WOMEN_SLOT_INDICES.has(idx) ? 'women' : 'available',
+    };
+  });
+
+  const rows: RowLayout[] = [];
+  for (let r = 0; r < ROWS_PER_DECK; r += 1) {
+    const start = r * SEATS_PER_ROW;
+    rows.push({
+      rowNum: r + 1,
+      left1: items[start],
+      left2: items[start + 1],
+      right1: items[start + 2],
+      right2: items[start + 3],
+    });
+  }
+
+  return { rows, availableCount: availableIndices.size };
 }
 
 /**
@@ -80,16 +149,23 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
   onClose,
   onConfirmBooking,
 }) => {
-  // Deck Switcher: Lower Deck vs Upper Deck
-  const [activeDeck, setActiveDeck] = useState<'lower' | 'upper'>('lower');
+  const isSleeperBus =
+    ticket.coachTypeId === 'ac-sleeper' ||
+    ticket.coachTypeId === 'non-ac-sleeper' ||
+    (!ticket.coachTypeId && (ticket.busType?.toLowerCase().includes('sleeper') ?? false));
+
+  // Deck Switcher: Lower Deck vs Upper Deck (only shown for sleeper coaches)
+  const [activeDeck, setActiveDeck] = useState<'lower' | 'upper'>(() =>
+    isSleeperBus && initialSelectedSeatIds.some((id) => id.startsWith('U')) ? 'upper' : 'lower'
+  );
 
   // Closing animation state for buttery smooth ease-out exit
   const [isClosing, setIsClosing] = useState(false);
 
-  // Dynamic pricing based on search result card (ticket.price)
-  const basePrice = ticket.price || 749;
-  const isSleeperBus = ticket.busType?.toLowerCase().includes('sleeper') ?? true;
-  const sleeperPrice = isSleeperBus ? basePrice : Math.round(basePrice * 1.15);
+  // Live fare synchronized directly from the selected search result card (ticket.price)
+  const unitPrice = ticket.price;
+  const unitOriginalPrice =
+    ticket.originalPrice && ticket.originalPrice > unitPrice ? ticket.originalPrice : null;
 
   // Selected Seats State (starts empty unless editing an existing selection)
   const [selectedSeatIds, setSelectedSeatIds] = useState<string[]>(initialSelectedSeatIds);
@@ -101,11 +177,15 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
       return {
         id,
         deck: isUpper ? 'upper' : 'lower',
-        price: isUpper ? sleeperPrice : basePrice,
-        type: isUpper ? 'Capsule Sleeper' : 'Executive Seater',
+        price: unitPrice,
+        type: isUpper
+          ? 'Upper Berth'
+          : isSleeperBus
+          ? 'Lower Berth'
+          : 'Executive Seater',
       };
     });
-  }, [selectedSeatIds, basePrice, sleeperPrice]);
+  }, [selectedSeatIds, unitPrice, isSleeperBus]);
 
   // Trigger smooth closing transition before unmounting
   const handleClose = useCallback(() => {
@@ -145,151 +225,34 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
     };
   }, [isOpen]);
 
-  /**
-   * Lower Deck: Exactly 9 rows × 4 columns = 36 Seats total.
-   */
-  const lowerDeckRows: RowLayout[] = useMemo(
-    () => [
-      {
-        rowNum: 1,
-        left1: { id: 'L1', defaultStatus: 'available' },
-        left2: { id: 'L_B1', defaultStatus: 'booked' },
-        right1: { id: 'L_B2', defaultStatus: 'booked' },
-        right2: { id: 'L_W1', defaultStatus: 'women' },
-      },
-      {
-        rowNum: 2,
-        left1: { id: 'L2', defaultStatus: 'available' }, // Selected
-        left2: { id: 'L3', defaultStatus: 'available' }, // Selected
-        right1: { id: 'L_W2', defaultStatus: 'women' },
-        right2: { id: 'L_B3', defaultStatus: 'booked' },
-      },
-      {
-        rowNum: 3,
-        left1: { id: 'L4', defaultStatus: 'available' },
-        left2: { id: 'L5', defaultStatus: 'available' },
-        right1: { id: 'L6', defaultStatus: 'available' },
-        right2: { id: 'L7', defaultStatus: 'available' },
-      },
-      {
-        rowNum: 4,
-        left1: { id: 'L8', defaultStatus: 'booked' },
-        left2: { id: 'L9', defaultStatus: 'available' },
-        right1: { id: 'L10', defaultStatus: 'available' },
-        right2: { id: 'L11', defaultStatus: 'available' },
-      },
-      {
-        rowNum: 5,
-        left1: { id: 'L12', defaultStatus: 'available' },
-        left2: { id: 'L_W3', defaultStatus: 'women' },
-        right1: { id: 'L_W4', defaultStatus: 'women' },
-        right2: { id: 'L13', defaultStatus: 'available' },
-      },
-      {
-        rowNum: 6,
-        left1: { id: 'L14', defaultStatus: 'available' },
-        left2: { id: 'L15', defaultStatus: 'available' },
-        right1: { id: 'L16', defaultStatus: 'available' },
-        right2: { id: 'L_B4', defaultStatus: 'booked' },
-      },
-      {
-        rowNum: 7,
-        left1: { id: 'L17', defaultStatus: 'available' },
-        left2: { id: 'L18', defaultStatus: 'available' },
-        right1: { id: 'L19', defaultStatus: 'available' },
-        right2: { id: 'L20', defaultStatus: 'available' },
-      },
-      {
-        rowNum: 8,
-        left1: { id: 'L21', defaultStatus: 'available' },
-        left2: { id: 'L_B5', defaultStatus: 'booked' },
-        right1: { id: 'L22', defaultStatus: 'available' },
-        right2: { id: 'L23', defaultStatus: 'available' },
-      },
-      {
-        rowNum: 9,
-        left1: { id: 'L24', defaultStatus: 'available' },
-        left2: { id: 'L25', defaultStatus: 'available' },
-        right1: { id: 'L_W5', defaultStatus: 'women' },
-        right2: { id: 'L26', defaultStatus: 'available' },
-      },
-    ],
-    []
+  const preservedSeatSet = useMemo(
+    () => new Set(initialSelectedSeatIds),
+    [initialSelectedSeatIds]
   );
 
-  /**
-   * Upper Deck: 9 rows of panoramic sleeper berths / seats (U1 to U36).
-   */
-  const upperDeckRows: RowLayout[] = useMemo(
-    () => [
-      {
-        rowNum: 1,
-        left1: { id: 'U1', defaultStatus: 'available' },
-        left2: { id: 'U2', defaultStatus: 'available' },
-        right1: { id: 'U_B1', defaultStatus: 'booked' },
-        right2: { id: 'U_B2', defaultStatus: 'booked' },
-      },
-      {
-        rowNum: 2,
-        left1: { id: 'U3', defaultStatus: 'available' },
-        left2: { id: 'U4', defaultStatus: 'available' },
-        right1: { id: 'U_W1', defaultStatus: 'women' },
-        right2: { id: 'U_W2', defaultStatus: 'women' },
-      },
-      {
-        rowNum: 3,
-        left1: { id: 'U5', defaultStatus: 'available' },
-        left2: { id: 'U6', defaultStatus: 'available' },
-        right1: { id: 'U7', defaultStatus: 'available' },
-        right2: { id: 'U8', defaultStatus: 'available' },
-      },
-      {
-        rowNum: 4,
-        left1: { id: 'U9', defaultStatus: 'available' },
-        left2: { id: 'U_B3', defaultStatus: 'booked' },
-        right1: { id: 'U10', defaultStatus: 'available' },
-        right2: { id: 'U11', defaultStatus: 'available' },
-      },
-      {
-        rowNum: 5,
-        left1: { id: 'U_W3', defaultStatus: 'women' },
-        left2: { id: 'U12', defaultStatus: 'available' },
-        right1: { id: 'U13', defaultStatus: 'available' },
-        right2: { id: 'U_B4', defaultStatus: 'booked' },
-      },
-      {
-        rowNum: 6,
-        left1: { id: 'U14', defaultStatus: 'available' },
-        left2: { id: 'U15', defaultStatus: 'available' },
-        right1: { id: 'U16', defaultStatus: 'available' },
-        right2: { id: 'U17', defaultStatus: 'available' },
-      },
-      {
-        rowNum: 7,
-        left1: { id: 'U18', defaultStatus: 'available' },
-        left2: { id: 'U19', defaultStatus: 'available' },
-        right1: { id: 'U_B5', defaultStatus: 'booked' },
-        right2: { id: 'U20', defaultStatus: 'available' },
-      },
-      {
-        rowNum: 8,
-        left1: { id: 'U21', defaultStatus: 'available' },
-        left2: { id: 'U_W4', defaultStatus: 'women' },
-        right1: { id: 'U22', defaultStatus: 'available' },
-        right2: { id: 'U23', defaultStatus: 'available' },
-      },
-      {
-        rowNum: 9,
-        left1: { id: 'U24', defaultStatus: 'available' },
-        left2: { id: 'U25', defaultStatus: 'available' },
-        right1: { id: 'U26', defaultStatus: 'available' },
-        right2: { id: 'U_B6', defaultStatus: 'booked' },
-      },
-    ],
-    []
-  );
+  // Build deck availability aligned accurately with ticket.seatsLeft from inventory
+  const { lowerDeck, upperDeck } = useMemo(() => {
+    const totalLeft = Math.max(0, ticket.seatsLeft);
+    if (!isSleeperBus) {
+      return {
+        lowerDeck: buildDeckRows('L', totalLeft, ticket.id, preservedSeatSet),
+        upperDeck: { rows: [] as RowLayout[], availableCount: 0 },
+      };
+    }
 
-  const activeRows = activeDeck === 'lower' ? lowerDeckRows : upperDeckRows;
+    const totalCapacity = DECK_CAPACITY * 2;
+    const clampedTotal = Math.min(totalCapacity, totalLeft);
+    const lowerTarget = Math.min(DECK_CAPACITY, Math.ceil(clampedTotal / 2));
+    const upperTarget = Math.min(DECK_CAPACITY, clampedTotal - lowerTarget);
+
+    return {
+      lowerDeck: buildDeckRows('L', lowerTarget, ticket.id, preservedSeatSet),
+      upperDeck: buildDeckRows('U', upperTarget, ticket.id, preservedSeatSet),
+    };
+  }, [ticket.id, ticket.seatsLeft, isSleeperBus, preservedSeatSet]);
+
+  const activeRows =
+    activeDeck === 'upper' && isSleeperBus ? upperDeck.rows : lowerDeck.rows;
 
   // Toggle seat selection
   const handleSeatToggle = (seatId: string, isBlocked?: boolean) => {
@@ -306,24 +269,21 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
     });
   };
 
-  // Compute dynamic total price
+  // Compute dynamic total price from live ticket fare
   const totalFare = useMemo(() => {
     return selectedSeats.reduce((acc, curr) => acc + curr.price, 0);
   }, [selectedSeats]);
 
-  // Compute higher strikethrough price and dynamic savings
   const originalTotalFare = useMemo(() => {
-    if (totalFare === 0) return 0;
-    const discountMultiplier =
-      ticket.originalPrice && ticket.price
-        ? ticket.originalPrice / ticket.price
-        : 1.25;
-    return Math.round(totalFare * discountMultiplier);
-  }, [totalFare, ticket.originalPrice, ticket.price]);
+    if (!unitOriginalPrice || selectedSeats.length === 0) return 0;
+    return unitOriginalPrice * selectedSeats.length;
+  }, [unitOriginalPrice, selectedSeats.length]);
 
   const totalSavings = useMemo(() => {
     return Math.max(0, originalTotalFare - totalFare);
   }, [originalTotalFare, totalFare]);
+
+  const unitSavings = unitOriginalPrice ? unitOriginalPrice - unitPrice : 0;
 
   // Selected seats display text
   const selectedSeatsDisplay = useMemo(() => {
@@ -389,56 +349,78 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
           aria-hidden="true"
         />
 
-        {/* TOP HEADER */}
-        <header className="px-6 py-3.5 flex items-center justify-between border-b border-white/60 bg-white/45 backdrop-blur-md shrink-0">
-          <div className="flex items-center gap-3">
-            {/* OneGoBus Brand Identity */}
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-[#0B2341] to-[#1E3A5F] flex items-center justify-center text-white shadow-xs">
-                <svg
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  className="w-5 h-5 text-[#FC7728]"
-                  aria-hidden="true"
-                >
-                  <path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6z" />
-                  <path d="M4 11h16" />
-                  <circle cx="8.5" cy="18.5" r="1.5" />
-                  <circle cx="15.5" cy="18.5" r="1.5" />
-                </svg>
+        {/* TOP HEADER: Brand + Centered Inline Stepper + Close Button */}
+        <header className="px-4 sm:px-6 py-3 flex flex-col lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center gap-2.5 border-b border-white/60 bg-white/55 backdrop-blur-md shrink-0">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
+              {/* One Go Bus Brand Identity */}
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-xl bg-gradient-to-tr from-[#0B2341] to-[#1E3A5F] flex items-center justify-center text-white shadow-xs shrink-0">
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    className="w-4 h-4 sm:w-5 sm:h-5 text-[#FC7728]"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6z" />
+                    <path d="M4 11h16" />
+                    <circle cx="8.5" cy="18.5" r="1.5" />
+                    <circle cx="15.5" cy="18.5" r="1.5" />
+                  </svg>
+                </div>
+                <span className="text-base sm:text-xl font-black tracking-tight text-[#0B2341] whitespace-nowrap">
+                  One Go <span className="text-[#FC7728]">Bus</span>
+                </span>
               </div>
-              <span className="text-xl font-black tracking-tight text-[#0B2341]">
-                One Go <span className="text-[#FC7728]">Bus</span>
+
+              <span className="text-slate-300 select-none text-base sm:text-lg font-light shrink-0">|</span>
+
+              {/* Pill: Choose your seats */}
+              <span
+                id="seat-booking-modal-title"
+                className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white/80 border border-[#EAE8E4] text-[11px] sm:text-xs font-semibold text-[#0B2341] shadow-2xs whitespace-nowrap"
+              >
+                Choose your seats
               </span>
             </div>
 
-            <span className="text-slate-300 mx-1 select-none text-lg font-light">|</span>
-
-            {/* Pill: Choose your seats */}
-            <span
-              id="seat-booking-modal-title"
-              className="px-3.5 py-1 rounded-full bg-white/70 backdrop-blur-md border border-white/80 text-xs font-semibold text-[#0B2341] shadow-xs"
+            {/* Mobile/Tablet Close Button */}
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close seat selection modal"
+              className="lg:hidden group/close relative w-9 h-9 rounded-full bg-white/80 hover:bg-rose-500 text-slate-500 hover:text-white border border-white/90 hover:border-rose-500 shadow-xs flex items-center justify-center transition-all duration-200 cursor-pointer shrink-0"
             >
-              Choose your seats
-            </span>
+              <X
+                className="w-4 h-4 transition-transform duration-200 group-hover/close:rotate-90"
+                strokeWidth={2.5}
+              />
+            </button>
           </div>
 
-          {/* Interactive Red Close Button with Smooth In-and-Out Animation & 90deg Rotation */}
-          <button
-            type="button"
-            onClick={handleClose}
-            aria-label="Close seat selection modal"
-            className="group/close relative w-9 h-9 rounded-full bg-white/80 hover:bg-rose-500 text-slate-500 hover:text-white border border-white/90 hover:border-rose-500 shadow-xs hover:shadow-md hover:shadow-rose-500/25 flex items-center justify-center transition-all duration-200 ease-in-out hover:scale-110 active:scale-95 cursor-pointer"
-          >
-            <X
-              className="w-4 h-4 transition-transform duration-200 ease-in-out group-hover/close:rotate-90"
-              strokeWidth={2.5}
-            />
-          </button>
+          {/* Centered State-Driven Stepper inside Modal Header */}
+          <div className="flex justify-center pt-1 lg:pt-0 border-t border-[#EAE8E4]/70 lg:border-t-0">
+            <CheckoutStepper variant="inline" currentStep="seats" />
+          </div>
+
+          {/* Desktop Far-Right Close Button */}
+          <div className="hidden lg:flex items-center justify-end">
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close seat selection modal"
+              className="group/close relative w-9 h-9 rounded-full bg-white/80 hover:bg-rose-500 text-slate-500 hover:text-white border border-white/90 hover:border-rose-500 shadow-xs hover:shadow-md hover:shadow-rose-500/25 flex items-center justify-center transition-all duration-200 ease-in-out hover:scale-110 active:scale-95 cursor-pointer"
+            >
+              <X
+                className="w-4 h-4 transition-transform duration-200 ease-in-out group-hover/close:rotate-90"
+                strokeWidth={2.5}
+              />
+            </button>
+          </div>
         </header>
 
         {/* 3-COLUMN CONTENT BODY */}
@@ -480,12 +462,24 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
 
               {/* Journey Details Glass Card (Positioned directly below bus with natural gap) */}
               <div className="rounded-2xl bg-white/60 backdrop-blur-md p-4 sm:p-5 border border-white/80 shadow-[0_8px_24px_rgba(11,35,65,0.05)] space-y-3.5">
-                {/* Route Title with Orange Arrow */}
-                <h3 className="text-xl sm:text-2xl font-black text-[#0B2341] tracking-tight flex items-center gap-2">
-                  <span>{origin || 'Kolkata'}</span>
-                  <span className="text-[#FC7728] text-lg font-bold">➔</span>
-                  <span>{destination || 'Siliguri'}</span>
-                </h3>
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  {/* Route Title with Orange Arrow */}
+                  <h3 className="text-xl sm:text-2xl font-black text-[#0B2341] tracking-tight flex items-center gap-2">
+                    <span>{origin || 'Kolkata'}</span>
+                    <span className="text-[#FC7728] text-lg font-bold">➔</span>
+                    <span>{destination || 'Siliguri'}</span>
+                  </h3>
+
+                  {/* Live Per-Seat Fare Badge synced directly from ticket.price */}
+                  <span className="inline-flex items-baseline gap-1.5 px-3 py-1 rounded-full bg-[#FFF0E6] border border-[#FC7728]/30 text-[#A04100] text-xs font-extrabold tabular-nums">
+                    <span>₹{unitPrice.toLocaleString('en-IN')} / seat</span>
+                    {unitOriginalPrice && (
+                      <span className="line-through text-slate-400 font-semibold text-[11px]">
+                        ₹{unitOriginalPrice.toLocaleString('en-IN')}
+                      </span>
+                    )}
+                  </span>
+                </div>
 
                 {/* Route Meta Row with Lucide Icons */}
                 <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-700">
@@ -496,23 +490,25 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
                   <div className="flex items-center gap-1.5">
                     <Clock3 className="w-3.5 h-3.5 text-[#FC7728]" strokeWidth={2} />
                     <span>
-                      {ticket.departureTime || '21:15'} – {ticket.arrivalTime || '08:00'}
+                      {ticket.departureTime} – {ticket.arrivalTime} ({ticket.duration})
                     </span>
                   </div>
                 </div>
 
-                {/* Bus Features Pill Row with Armchair & Seat Count */}
+                {/* Bus Features Pill Row with Armchair & Dynamic Seat Availability */}
                 <div className="flex flex-wrap items-center gap-3 pt-2.5 border-t border-slate-200/60 text-xs font-medium text-slate-600">
                   <div className="flex items-center gap-1.5">
                     <Armchair className="w-3.5 h-3.5 text-slate-500" strokeWidth={1.75} />
                     <span>
                       {ticket.operator ? `${ticket.operator} • ` : ''}
-                      {ticket.busType || 'Scania AC Multi-Axle Sleeper'}
+                      {ticket.busType || ticket.coachTypeLabel}
                     </span>
                   </div>
                   <div className="flex items-center gap-1.5">
                     <span className="w-1.5 h-1.5 rounded-full bg-slate-300" />
-                    <span className="font-semibold text-slate-700">36 Seats</span>
+                    <span className="font-semibold text-slate-700 tabular-nums">
+                      {ticket.seatsLeft} {ticket.seatsLeft === 1 ? 'seat' : 'seats'} left
+                    </span>
                   </div>
                 </div>
               </div>
@@ -520,65 +516,84 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
 
             {/* COLUMN 2: CENTER COLUMN (Deck Switcher + Bus Cabin Layout + Legend) */}
             <div className="lg:col-span-4 flex flex-col items-center space-y-3">
-              {/* Top Deck Switcher & Floating Availability Pill */}
+              {/* Top Deck Switcher & Live Availability Pill */}
               <div className="w-full flex flex-wrap items-center justify-between gap-2 px-1">
-                {/* Segmented Pill Deck Switcher (Labels strictly on one line: whitespace-nowrap) */}
-                <div className="inline-flex p-1 rounded-full bg-white/75 backdrop-blur-md border border-white/90 shadow-xs">
-                  <button
-                    type="button"
-                    onClick={() => setActiveDeck('lower')}
-                    className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                      activeDeck === 'lower'
-                        ? 'bg-[#FC7728] text-white shadow-xs'
-                        : 'text-[#0B2341] hover:text-black font-semibold'
-                    }`}
-                  >
-                    <Armchair className="w-3.5 h-3.5" strokeWidth={2} />
-                    <span>Lower Deck</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveDeck('upper')}
-                    className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                      activeDeck === 'upper'
-                        ? 'bg-[#FC7728] text-white shadow-xs'
-                        : 'text-[#0B2341] hover:text-black font-semibold'
-                    }`}
-                  >
-                    <BedSingle className="w-3.5 h-3.5" strokeWidth={2} />
-                    <span>Upper Deck</span>
-                  </button>
-                </div>
+                {isSleeperBus ? (
+                  <>
+                    {/* Segmented Pill Deck Switcher */}
+                    <div className="inline-flex p-1 rounded-full bg-white/75 backdrop-blur-md border border-white/90 shadow-xs">
+                      <button
+                        type="button"
+                        onClick={() => setActiveDeck('lower')}
+                        className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                          activeDeck === 'lower'
+                            ? 'bg-[#FC7728] text-white shadow-xs'
+                            : 'text-[#0B2341] hover:text-black font-semibold'
+                        }`}
+                      >
+                        <Armchair className="w-3.5 h-3.5" strokeWidth={2} />
+                        <span>Lower Deck</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setActiveDeck('upper')}
+                        className={`px-4 py-1.5 rounded-full text-xs font-bold transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                          activeDeck === 'upper'
+                            ? 'bg-[#FC7728] text-white shadow-xs'
+                            : 'text-[#0B2341] hover:text-black font-semibold'
+                        }`}
+                      >
+                        <BedSingle className="w-3.5 h-3.5" strokeWidth={2} />
+                        <span>Upper Deck</span>
+                      </button>
+                    </div>
 
-                {/* Floating Availability Pill (Does not squeeze the deck control) */}
-                <button
-                  type="button"
-                  onClick={() => setActiveDeck(activeDeck === 'lower' ? 'upper' : 'lower')}
-                  className="px-2.5 py-1.5 rounded-full bg-[#ECFDF5]/90 backdrop-blur-sm border border-[#A7F3D0] text-[#065F46] text-[11px] font-semibold shadow-xs flex items-center gap-1 hover:bg-[#D1FAE5] transition-colors whitespace-nowrap cursor-pointer"
-                  title="Switch Deck"
-                >
-                  <BedSingle className="w-3.5 h-3.5 text-[#059669]" strokeWidth={2} />
-                  <span>
-                    {activeDeck === 'lower'
-                      ? 'Upper Deck 18 Seats Available'
-                      : 'Lower Deck 20 Seats Available'}
-                  </span>
-                  <ChevronRight className="w-3 h-3 text-[#059669]" strokeWidth={2.5} />
-                </button>
+                    {/* Floating Availability Pill synced with deck counts */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveDeck(activeDeck === 'lower' ? 'upper' : 'lower')}
+                      className="px-2.5 py-1.5 rounded-full bg-[#ECFDF5]/90 backdrop-blur-sm border border-[#A7F3D0] text-[#065F46] text-[11px] font-semibold shadow-xs flex items-center gap-1 hover:bg-[#D1FAE5] transition-colors whitespace-nowrap cursor-pointer"
+                      title="Switch Deck"
+                    >
+                      <BedSingle className="w-3.5 h-3.5 text-[#059669]" strokeWidth={2} />
+                      <span className="tabular-nums">
+                        {activeDeck === 'lower'
+                          ? `Upper Deck ${upperDeck.availableCount} Available`
+                          : `Lower Deck ${lowerDeck.availableCount} Available`}
+                      </span>
+                      <ChevronRight className="w-3 h-3 text-[#059669]" strokeWidth={2.5} />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#FC7728] text-white text-xs font-bold shadow-xs">
+                      <Armchair className="w-3.5 h-3.5" strokeWidth={2} />
+                      <span>{ticket.coachTypeLabel} • Single Deck</span>
+                    </div>
+                    <span className="px-2.5 py-1.5 rounded-full bg-[#ECFDF5]/90 backdrop-blur-sm border border-[#A7F3D0] text-[#065F46] text-[11px] font-semibold tabular-nums">
+                      {lowerDeck.availableCount} Seats Available
+                    </span>
+                  </>
+                )}
               </div>
 
               {/* Vertical Bus Cabin Chassis Container */}
-              <div className="w-full max-w-[340px] bg-gradient-to-b from-[#FAF8F5] via-[#F4EFE9] to-[#ECE6DF] rounded-[34px] border-2 border-[#E2DDD6] p-4 pt-3 pb-4 shadow-sm relative">
+              <div className="w-full max-w-[340px] bg-gradient-to-b from-[#FAF8F5] via-[#F4EFE9] to-[#ECE6DF] rounded-[34px] border-2 border-[#E2DDD6] p-4 pt-3 pb-5 shadow-sm relative">
                 {/* Front Bumper & Driver Steering Wheel Header */}
-                <div className="flex items-center justify-center gap-1.5 text-slate-500 mb-2 select-none">
-                  <DriverSteeringWheelIcon className="w-4 h-4 text-slate-600" />
-                  <span className="text-[10px] font-bold tracking-widest text-slate-600 uppercase">
-                    DRIVER
+                <div className="flex items-center justify-between px-2 mb-3 select-none">
+                  <span className="text-[10px] font-bold text-[#A04100] bg-white/80 px-2 py-0.5 rounded-full border border-[#EAE8E4] tabular-nums">
+                    ₹{unitPrice.toLocaleString('en-IN')} / seat
                   </span>
+                  <div className="flex items-center gap-1.5 text-slate-500">
+                    <DriverSteeringWheelIcon className="w-4 h-4 text-slate-600" />
+                    <span className="text-[10px] font-bold tracking-widest text-slate-600 uppercase">
+                      DRIVER
+                    </span>
+                  </div>
                 </div>
 
-                {/* 9 Rows Floor Grid (36 Seats Total) with Central Dashed Aisle */}
-                <div className="space-y-1 relative">
+                {/* 9 Rows Floor Grid (36 Positions per deck) with Central Dashed Aisle */}
+                <div className="space-y-4 pb-2 relative">
                   {/* Central Dashed Vertical Aisle Divider */}
                   <div
                     className="absolute top-0 bottom-0 left-[54%] w-px border-r border-dashed border-slate-300 pointer-events-none"
@@ -586,25 +601,26 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
                   />
 
                   {activeRows.map((row) => {
-                    const isLeft1Selected = selectedSeatIds.includes(row.left1.id);
-                    const isLeft2Selected = selectedSeatIds.includes(row.left2.id);
-                    const isRight1Selected = selectedSeatIds.includes(row.right1.id);
-                    const isRight2Selected = selectedSeatIds.includes(row.right2.id);
+                    const renderSeat = (item: SeatLayoutItem) => {
+                      const isSelected = selectedSeatIds.includes(item.id);
+                      const status: SeatStatus = isSelected ? 'selected' : item.defaultStatus;
+                      const isBlocked =
+                        item.defaultStatus === 'booked' ||
+                        item.defaultStatus === 'unavailable';
 
-                    const left1Status: SeatStatus = isLeft1Selected
-                      ? 'selected'
-                      : row.left1.defaultStatus;
-                    const left2Status: SeatStatus = isLeft2Selected
-                      ? 'selected'
-                      : row.left2.defaultStatus;
-                    const right1Status: SeatStatus = isRight1Selected
-                      ? 'selected'
-                      : row.right1.defaultStatus;
-                    const right2Status: SeatStatus = isRight2Selected
-                      ? 'selected'
-                      : row.right2.defaultStatus;
-
-                    const currentPrice = activeDeck === 'lower' ? basePrice : sleeperPrice;
+                      return (
+                        <BusSeat
+                          key={item.id}
+                          id={item.id}
+                          status={status}
+                          deck={activeDeck}
+                          price={unitPrice}
+                          showPrice={!isBlocked}
+                          size="md"
+                          onClick={() => handleSeatToggle(item.id, isBlocked)}
+                        />
+                      );
+                    };
 
                     return (
                       <div
@@ -618,34 +634,8 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
 
                         {/* Left Side 2 Seats */}
                         <div className="flex items-center gap-2">
-                          <BusSeat
-                            id={row.left1.id}
-                            status={left1Status}
-                            deck={activeDeck}
-                            price={currentPrice}
-                            size="md"
-                            onClick={() =>
-                              handleSeatToggle(
-                                row.left1.id,
-                                row.left1.defaultStatus === 'booked' ||
-                                  row.left1.defaultStatus === 'unavailable'
-                              )
-                            }
-                          />
-                          <BusSeat
-                            id={row.left2.id}
-                            status={left2Status}
-                            deck={activeDeck}
-                            price={currentPrice}
-                            size="md"
-                            onClick={() =>
-                              handleSeatToggle(
-                                row.left2.id,
-                                row.left2.defaultStatus === 'booked' ||
-                                  row.left2.defaultStatus === 'unavailable'
-                              )
-                            }
-                          />
+                          {renderSeat(row.left1)}
+                          {renderSeat(row.left2)}
                         </div>
 
                         {/* Aisle Spacer */}
@@ -653,34 +643,8 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
 
                         {/* Right Side 2 Seats */}
                         <div className="flex items-center gap-2">
-                          <BusSeat
-                            id={row.right1.id}
-                            status={right1Status}
-                            deck={activeDeck}
-                            price={currentPrice}
-                            size="md"
-                            onClick={() =>
-                              handleSeatToggle(
-                                row.right1.id,
-                                row.right1.defaultStatus === 'booked' ||
-                                  row.right1.defaultStatus === 'unavailable'
-                              )
-                            }
-                          />
-                          <BusSeat
-                            id={row.right2.id}
-                            status={right2Status}
-                            deck={activeDeck}
-                            price={currentPrice}
-                            size="md"
-                            onClick={() =>
-                              handleSeatToggle(
-                                row.right2.id,
-                                row.right2.defaultStatus === 'booked' ||
-                                  row.right2.defaultStatus === 'unavailable'
-                              )
-                            }
-                          />
+                          {renderSeat(row.right1)}
+                          {renderSeat(row.right2)}
                         </div>
                       </div>
                     );
@@ -730,7 +694,7 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
                     {selectedSeatsDisplay}
                   </div>
 
-                  {/* Interactive Removable Seat Chips */}
+                  {/* Interactive Removable Seat Chips with Per-Seat Fare */}
                   {selectedSeats.length > 0 && (
                     <div className="flex flex-wrap gap-1.5 pt-0.5">
                       {selectedSeats.map((seat) => (
@@ -739,9 +703,11 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
                           type="button"
                           onClick={() => handleSeatToggle(seat.id)}
                           className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#FFF0E6] border border-[#FC7728]/30 text-[#FC7728] text-xs font-bold hover:bg-rose-50 hover:text-rose-600 hover:border-rose-200 transition-all cursor-pointer group"
-                          title={`Click to remove seat ${seat.id}`}
+                          title={`Click to remove seat ${seat.id} (₹${seat.price})`}
                         >
-                          <span>{seat.id}</span>
+                          <span>
+                            {seat.id} • ₹{seat.price.toLocaleString('en-IN')}
+                          </span>
                           <X className="w-3 h-3 group-hover:scale-110" />
                         </button>
                       ))}
@@ -763,7 +729,7 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
                     </div>
                     <div className="text-xs font-semibold text-slate-500">Boarding Point</div>
                     <div className="text-[14px] font-bold text-[#0B2341] leading-snug">
-                      {ticket.boardingPoint || ticket.originStation || 'Airport Gate 1, Kolkata'}
+                      {ticket.originStation || ticket.boardingPoint}
                     </div>
                   </div>
 
@@ -774,40 +740,58 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
                     </div>
                     <div className="text-xs font-semibold text-slate-500">Dropping Point</div>
                     <div className="text-[14px] font-bold text-[#0B2341] leading-snug">
-                      {ticket.droppingPoint || ticket.destinationStation || 'Siliguri ISBT / Junction'}
+                      {ticket.destinationStation || ticket.droppingPoint}
                     </div>
                   </div>
                 </div>
 
                 <div className="border-t border-slate-200/60 my-1" />
 
-                {/* Fare Section with Higher Strikethrough & Highlighted Discounted Price */}
+                {/* Fare Section: Always shows live ticket fare even before seats are selected */}
                 <div className="space-y-1.5 pt-0.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500">
                       <IndianRupee className="w-3.5 h-3.5 text-slate-600" strokeWidth={2} />
-                      <span>Total Fare</span>
+                      <span>{selectedSeats.length > 0 ? 'Total Fare' : 'Seat Fare'}</span>
                     </div>
-                    {/* Best Price Tag with Dynamic Savings */}
-                    {totalSavings > 0 && totalFare > 0 && (
+                    {selectedSeats.length > 0 && totalSavings > 0 ? (
                       <span className="px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-[10px] font-bold flex items-center gap-1 shadow-2xs">
                         <Tag className="w-3 h-3 text-[#059669]" strokeWidth={2.2} />
                         <span>Save ₹{totalSavings.toLocaleString('en-IN')}</span>
                       </span>
-                    )}
+                    ) : selectedSeats.length === 0 && unitSavings > 0 ? (
+                      <span className="px-2.5 py-0.5 rounded-full bg-[#ECFDF5] border border-[#A7F3D0] text-[#065F46] text-[10px] font-bold flex items-center gap-1 shadow-2xs">
+                        <Tag className="w-3 h-3 text-[#059669]" strokeWidth={2.2} />
+                        <span>Save ₹{unitSavings.toLocaleString('en-IN')} / seat</span>
+                      </span>
+                    ) : null}
                   </div>
 
-                  {/* Highlighted Price with Strikethrough Original Price */}
-                  <div className="flex items-baseline gap-2.5">
-                    <div className="text-3xl sm:text-4xl font-black text-[#0B2341] tracking-tight">
-                      ₹{totalFare.toLocaleString('en-IN')}
+                  {/* Live Fare Display */}
+                  {selectedSeats.length > 0 ? (
+                    <div className="flex items-baseline gap-2.5">
+                      <div className="text-3xl sm:text-4xl font-black text-[#0B2341] tracking-tight tabular-nums">
+                        ₹{totalFare.toLocaleString('en-IN')}
+                      </div>
+                      {originalTotalFare > totalFare && (
+                        <span className="text-sm sm:text-base font-semibold line-through text-slate-400 tabular-nums">
+                          ₹{originalTotalFare.toLocaleString('en-IN')}
+                        </span>
+                      )}
                     </div>
-                    {originalTotalFare > totalFare && totalFare > 0 && (
-                      <span className="text-sm sm:text-base font-semibold line-through text-slate-400">
-                        ₹{originalTotalFare.toLocaleString('en-IN')}
-                      </span>
-                    )}
-                  </div>
+                  ) : (
+                    <div className="flex items-baseline gap-2.5">
+                      <div className="text-3xl sm:text-4xl font-black text-[#0B2341] tracking-tight tabular-nums">
+                        ₹{unitPrice.toLocaleString('en-IN')}
+                        <span className="text-xs font-semibold text-slate-500 ml-1">/ seat</span>
+                      </div>
+                      {unitOriginalPrice && (
+                        <span className="text-sm sm:text-base font-semibold line-through text-slate-400 tabular-nums">
+                          ₹{unitOriginalPrice.toLocaleString('en-IN')}
+                        </span>
+                      )}
+                    </div>
+                  )}
 
                   <div className="text-xs font-medium text-slate-500 flex items-center gap-1.5">
                     <span>Including all taxes</span>

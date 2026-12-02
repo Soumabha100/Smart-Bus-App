@@ -43,6 +43,27 @@ public class User {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "gender", length = 24)
+    private String gender;
+
+    @Column(name = "emergency_contact_name", length = 120)
+    private String emergencyContactName;
+
+    @Column(name = "emergency_contact_phone", length = 24)
+    private String emergencyContactPhone;
+
+    @Column(name = "seat_preference", nullable = false, length = 32)
+    private String seatPreference = "lower_window";
+
+    @Column(name = "coach_preference", nullable = false, length = 32)
+    private String coachPreference = "any";
+
+    @Column(name = "preferred_boarding_hub", nullable = false, length = 120)
+    private String preferredBoardingHub = "Any Boarding Point";
+
+    @Column(name = "avatar_url", columnDefinition = "TEXT")
+    private String avatarUrl;
+
     public User() {}
 
     public User(String firstName, String lastName, String email, String phone, String passwordHash, Role role) {
@@ -61,6 +82,15 @@ public class User {
         }
         if (this.role == null) {
             this.role = Role.PASSENGER;
+        }
+        if (this.seatPreference == null || this.seatPreference.isBlank()) {
+            this.seatPreference = "lower_window";
+        }
+        if (this.coachPreference == null || this.coachPreference.isBlank()) {
+            this.coachPreference = "any";
+        }
+        if (this.preferredBoardingHub == null || this.preferredBoardingHub.isBlank()) {
+            this.preferredBoardingHub = "Any Boarding Point";
         }
     }
 
@@ -87,4 +117,25 @@ public class User {
 
     public LocalDateTime getCreatedAt() { return createdAt; }
     public void setCreatedAt(LocalDateTime createdAt) { this.createdAt = createdAt; }
+
+    public String getGender() { return gender; }
+    public void setGender(String gender) { this.gender = gender; }
+
+    public String getEmergencyContactName() { return emergencyContactName; }
+    public void setEmergencyContactName(String emergencyContactName) { this.emergencyContactName = emergencyContactName; }
+
+    public String getEmergencyContactPhone() { return emergencyContactPhone; }
+    public void setEmergencyContactPhone(String emergencyContactPhone) { this.emergencyContactPhone = emergencyContactPhone; }
+
+    public String getSeatPreference() { return seatPreference; }
+    public void setSeatPreference(String seatPreference) { this.seatPreference = seatPreference; }
+
+    public String getCoachPreference() { return coachPreference; }
+    public void setCoachPreference(String coachPreference) { this.coachPreference = coachPreference; }
+
+    public String getPreferredBoardingHub() { return preferredBoardingHub; }
+    public void setPreferredBoardingHub(String preferredBoardingHub) { this.preferredBoardingHub = preferredBoardingHub; }
+
+    public String getAvatarUrl() { return avatarUrl; }
+    public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
 }

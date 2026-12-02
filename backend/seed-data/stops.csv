@@ -1,0 +1,361 @@
+stop_id,stop_name,locality,district,state,latitude,longitude
+STP_RAMNAGAR,Ramnagar,Garden Reach,Kolkata,West Bengal,22.5432,88.3015
+STP_MUKUNDAPUR,Mukundapur,Mukundapur,Kolkata,West Bengal,22.4932,88.4018
+STP_NAYABAD,Nayabad,Nayabad,Kolkata,West Bengal,22.4785,88.4122
+STP_NEW_ALIPORE,New Alipore,New Alipore,Kolkata,West Bengal,22.5096,88.3315
+STP_MILK_COLONY,Milk Colony,Belgachia,Kolkata,West Bengal,22.6062,88.3875
+STP_ANANDAPUR,Anandapur,Anandapur,Kolkata,West Bengal,22.5152,88.4041
+STP_NAGERBAZAR,Nagerbazar,Dum Dum,North 24 Parganas,West Bengal,22.6176,88.4167
+STP_BADARTALA,Badartala,Metiabruz,Kolkata,West Bengal,22.5411,88.2684
+STP_ESPLANADE,Esplanade,Dharmatala,Kolkata,West Bengal,22.5649,88.3517
+STP_THAKURPUKUR,Thakurpukur,Thakurpukur,Kolkata,West Bengal,22.4638,88.3054
+STP_BABUGHAT,Babughat,B.B.D. Bagh,Kolkata,West Bengal,22.5681,88.3401
+STP_NIMTA,Nimta,Nimta,North 24 Parganas,West Bengal,22.6625,88.4112
+STP_MAHISBATAN,Mahisbatan,Salt Lake Sector V,North 24 Parganas,West Bengal,22.5698,88.4362
+STP_SCIENCE_CITY,Science City,Topsia,Kolkata,West Bengal,22.5391,88.3958
+STP_BANSDRONI,Bansdroni,Bansdroni,Kolkata,West Bengal,22.4685,88.3612
+STP_KUDGHAT,Kudghat,Tollygunge,Kolkata,West Bengal,22.4821,88.3524
+STP_HOWRAH_STN,Howrah Station,Howrah Maidan,Howrah,West Bengal,22.5839,88.3426
+STP_KHARIBARI,Kharibari,Rajarhat,North 24 Parganas,West Bengal,22.6512,88.5014
+STP_AHIRITOLA,Ahiritola,Sovabazar,Kolkata,West Bengal,22.5934,88.3532
+STP_MOONBEAM,Moonbeam Housing,New Town Action Area II,North 24 Parganas,West Bengal,22.6012,88.4685
+STP_HOWRAH_FIRE_STN,Howrah Fire Station,Mali Panchghara,Howrah,West Bengal,22.5912,88.3385
+STP_AKRA,Akra,Maheshtala,South 24 Parganas,West Bengal,22.5123,88.2512
+STP_GARIA_MORE,Garia More,Garia,Kolkata,West Bengal,22.4648,88.3924
+STP_BBD_BAG,B.B.D. Bag,Dalhousie Square,Kolkata,West Bengal,22.5715,88.3478
+STP_GARIA_STN,Garia Station,Garia,South 24 Parganas,West Bengal,22.4665,88.4012
+STP_PATULI,Patuli,Patuli Township,Kolkata,West Bengal,22.4735,88.3928
+STP_JADAVPUR_8B,Jadavpur 8B Bus Terminus,Jadavpur,Kolkata,West Bengal,22.4968,88.3714
+STP_JODHPUR_PARK,Jodhpur Park,Jodhpur Park,Kolkata,West Bengal,22.5072,88.3645
+STP_GARFA,Garfa,Garfa,Kolkata,West Bengal,22.4981,88.3842
+STP_SERAKOLE,Serakole,Usthi,South 24 Parganas,West Bengal,22.3012,88.2745
+STP_DIAMOND_HARBOUR,Diamond Harbour,Diamond Harbour,South 24 Parganas,West Bengal,22.1927,88.1895
+STP_PATHARPRATIMA,Patharpratima,Patharpratima,South 24 Parganas,West Bengal,21.7924,88.3541
+STP_AMTALA,Amtala,Bishnupur,South 24 Parganas,West Bengal,22.3712,88.2734
+STP_RUBY_HOSPITAL,Ruby Hospital More,Kasba,Kolkata,West Bengal,22.5134,88.4021
+STP_KAKDWIP,Kakdwip,Kakdwip,South 24 Parganas,West Bengal,21.8761,88.1852
+STP_BAKKHALI,Bakkhali,Namkhana,South 24 Parganas,West Bengal,21.5632,88.2594
+STP_BARASAT,Barasat Chapadali More,Barasat,North 24 Parganas,West Bengal,22.7228,88.4812
+STP_DAKSHINESWAR,Dakshineswar,Dakshineswar,North 24 Parganas,West Bengal,22.6548,88.3578
+STP_TECHNO_INDIA,Newtown Techno India,New Town Action Area I,North 24 Parganas,West Bengal,22.5812,88.4589
+STP_NAIHATI,Naihati,Naihati,North 24 Parganas,West Bengal,22.8924,88.4215
+STP_HATISHALA,Hatishala More,New Town Action Area III,North 24 Parganas,West Bengal,22.5512,88.5124
+STP_KOLKATA_STN,Kolkata Station,Chitpur,Kolkata,West Bengal,22.6012,88.3828
+STP_SHAPOORJI,Shapoorji Housing Complex,New Town Action Area III,North 24 Parganas,West Bengal,22.5678,88.5012
+STP_BANGUR_AVENUE,Bangur Avenue,Lake Town,North 24 Parganas,West Bengal,22.6085,88.4062
+STP_HASNABAD,Hasnabad,Hasnabad,North 24 Parganas,West Bengal,22.5724,88.9185
+STP_NEBUKHALI,Nebukhali,Hingalganj,North 24 Parganas,West Bengal,22.4735,88.9830
+STP_COOCH_BEHAR,Cooch Behar NBSTC Terminus,Cooch Behar,Cooch Behar,West Bengal,26.3242,89.4485
+STP_DIGHA,Digha Bus Stand,Old Digha,Purba Medinipur,West Bengal,21.6266,87.5074
+STP_KIDDERPORE,Kidderpore,Kidderpore,Kolkata,West Bengal,22.5385,88.3212
+STP_HAZRA,Hazra More,Bhowanipore,Kolkata,West Bengal,22.5241,88.3468
+STP_RASHBEHARI,Rashbehari Crossing,Kalighat,Kolkata,West Bengal,22.5174,88.3462
+STP_GARIAHAT,Gariahat More,Gariahat,Kolkata,West Bengal,22.5172,88.3661
+STP_RABINDRA_SADAN,Rabindra Sadan,Exide Crossing,Kolkata,West Bengal,22.5415,88.3472
+STP_PARK_STREET,Park Street,Park Street,Kolkata,West Bengal,22.5542,88.3514
+STP_SHYAMBAZAR,Shyambazar 5 Point Crossing,Shyambazar,Kolkata,West Bengal,22.6015,88.3735
+STP_ULTADANGA,Ultadanga Hudco,Ultadanga,Kolkata,West Bengal,22.5935,88.3945
+STP_SEALDAH,Sealdah Station,Sealdah,Kolkata,West Bengal,22.5678,88.3705
+STP_PARK_CIRCUS,Park Circus 7 Point,Park Circus,Kolkata,West Bengal,22.5428,88.3665
+STP_TARATALA,Taratala More,Taratala,Kolkata,West Bengal,22.5095,88.3168
+STP_TOLLYGUNGE_METRO,Tollygunge Metro,Tollygunge,Kolkata,West Bengal,22.4985,88.3452
+STP_DHAKURIA,Dhakuria,Dhakuria,Kolkata,West Bengal,22.5065,88.3652
+STP_GOLPARK,Golpark,Gariahat,Kolkata,West Bengal,22.5138,88.3658
+STP_MINTO_PARK,Minto Park,Bhowanipore,Kolkata,West Bengal,22.5425,88.3542
+STP_BAGHAJATIN,Baghajatin More,Baghajatin,Kolkata,West Bengal,22.4825,88.3785
+STP_AJOYNAGAR,Ajoynagar More,Ajoynagar,Kolkata,West Bengal,22.4875,88.3995
+STP_BEHALA,Behala Chowrasta,Behala,Kolkata,West Bengal,22.4885,88.3145
+STP_JOKA,Joka ESI Hospital,Joka,Kolkata,West Bengal,22.4485,88.3015
+STP_DUNLOP,Dunlop Bridge,Baranagar,North 24 Parganas,West Bengal,22.6525,88.3775
+STP_BELGHORIA,Belghoria Station,Belghoria,North 24 Parganas,West Bengal,22.6585,88.3885
+STP_MADHYAMGRAM,Madhyamgram Chowmatha,Madhyamgram,North 24 Parganas,West Bengal,22.6925,88.4655
+STP_AIRPORT,Airport Gate No. 1,Dum Dum Airport,North 24 Parganas,West Bengal,22.6425,88.4365
+STP_BAGUIATI,Baguiati More,Baguiati,North 24 Parganas,West Bengal,22.6125,88.4275
+STP_CHINAR_PARK,Chinar Park,Rajarhat,North 24 Parganas,West Bengal,22.6235,88.4485
+STP_NARKELBAGAN,Narkelbagan Biswa Bangla Gate,New Town Action Area I,North 24 Parganas,West Bengal,22.5805,88.4595
+STP_DLF1,Newtown DLF 1,New Town Action Area I,North 24 Parganas,West Bengal,22.5785,88.4495
+STP_KARUNAMOYEE,Karunamoyee Bus Terminus,Salt Lake Sector II,North 24 Parganas,West Bengal,22.5845,88.4225
+STP_BELGACHIA,Belgachia Metro,Belgachia,Kolkata,West Bengal,22.6058,88.3855
+STP_BARABAZAR,Barabazar,Burrabazar,Kolkata,West Bengal,22.5795,88.3525
+STP_DALHOUSIE,Dalhousie,B.B.D. Bagh,Kolkata,West Bengal,22.5712,88.3485
+STP_KOLAGHAT,Kolaghat,Kolaghat,Purba Medinipur,West Bengal,22.4312,87.8685
+STP_SILIGURI,Siliguri Tenzing Norgay Terminus,Siliguri,Darjeeling,West Bengal,26.7165,88.4235
+STP_TAJPUR,Tajpur Beach,Tajpur,Purba Medinipur,West Bengal,21.6483,87.6143
+STP_MANDARMANI,Mandarmani Beach,Mandarmani,Purba Medinipur,West Bengal,21.6637,87.7027
+STP_MALDA,Malda Town Bus Terminus,English Bazar,Malda,West Bengal,25.0108,88.1411
+STP_RAIGANJ,Raiganj Central Bus Stand,Raiganj,Uttar Dinajpur,West Bengal,25.6186,88.1256
+STP_DALKHOLA,Dalkhola Crossing,Dalkhola,Uttar Dinajpur,West Bengal,25.8753,87.8442
+STP_ISLAMPUR,Islampur Bus Terminus,Islampur,Uttar Dinajpur,West Bengal,26.2662,88.1966
+STP_SILIGURI_TNCBT,Siliguri Tenzing Norgay Central Bus Terminus,Siliguri,Darjeeling,West Bengal,26.7161,88.4236
+STP_AIRPORT_G1,Airport Gate No. 1 Terminal,Dum Dum Airport,North 24 Parganas,West Bengal,22.6425,88.4365
+STP_ASANSOL,Asansol Chelidanga Bus Stand,Asansol,Paschim Bardhaman,West Bengal,23.6811,86.9749
+STP_BARDHAMAN,Bardhaman Nababhat Bus Stand,Bardhaman,Purba Bardhaman,West Bengal,23.2324,87.8615
+STP_PANAGARH,Panagarh Bazar,Panagarh,Paschim Bardhaman,West Bengal,23.4494,87.4542
+STP_DURGAPUR,Durgapur City Centre,Durgapur,Paschim Bardhaman,West Bengal,23.5204,87.3119
+STP_RANIGANJ,Raniganj Bus Stand,Raniganj,Paschim Bardhaman,West Bengal,23.6213,87.1147
+STP_BAGDOGRA,Bagdogra Bihar More,Bagdogra,Darjeeling,West Bengal,26.7011,88.3168
+STP_NANDAKUMAR,Nandakumar Crossing,Nandakumar,Purba Medinipur,West Bengal,22.1895,87.9044
+STP_NEWTOWN,New Town Action Area I Bus Terminus,New Town,North 24 Parganas,West Bengal,22.5835,88.4612
+STP_SECTOR_V,Salt Lake Sector V Bus Terminus,Salt Lake Sector V,North 24 Parganas,West Bengal,22.5732,88.4331
+STP_SANTRAGACHI,Santragachi Central Bus Terminus,Santragachi,Howrah,West Bengal,22.5805,88.2831
+STP_HATISALA,Hatisala Chowmatha,New Town Action Area III,North 24 Parganas,West Bengal,22.5485,88.5322
+STP_BARUIPUR,Baruipur Bus Terminus,Baruipur,South 24 Parganas,West Bengal,22.3654,88.4317
+STP_BARRACKPORE,Barrackpore Station Court,Barrackpore,North 24 Parganas,West Bengal,22.7642,88.3702
+STP_SERAMPORE,Serampore Court Bus Stand,Serampore,Hooghly,West Bengal,22.7525,88.3421
+STP_PARNASREE,Parnasree Pally Terminus,Behala,Kolkata,West Bengal,22.5105,88.3036
+STP_SONARPUR,Sonarpur Station Road,Sonarpur,South 24 Parganas,West Bengal,22.4411,88.4285
+STP_BALLY,Bally Khal More,Bally,Howrah,West Bengal,22.6514,88.3425
+STP_BUDGE_BUDGE,Budge Budge Bus Terminus,Budge Budge,South 24 Parganas,West Bengal,22.4828,88.1815
+STP_RANIKUTHI,Ranikuthi Crossing,Tollygunge,Kolkata,West Bengal,22.4832,88.3512
+STP_BIJAYGARH,Bijaygarh Terminus,Jadavpur,Kolkata,West Bengal,22.4912,88.3615
+STP_HANSAKHALI,Hansakhali Bus Stand,Hansakhali,Nadia,West Bengal,23.3615,88.5912
+STP_TIKIAPARA,Tikiapara Bus Stand,Tikiapara,Howrah,West Bengal,22.5812,88.3185
+STP-056,Dahighat,Garden Reach,Kolkata,West Bengal,22.5482,88.3125
+STP-172,Sarsuna,Sarsuna,Kolkata,West Bengal,22.4781,88.2934
+STP-140,Nabanna,Shibpur,Howrah,West Bengal,22.5588,88.3235
+STP-131,Mayapur ISKCON,Mayapur,Nadia,West Bengal,23.4232,88.3885
+STP_HALDIA,Haldia,Haldia,Purba Medinipur,West Bengal,22.0667,88.0698
+STP-020,Balurghat,Balurghat,Dakshin Dinajpur,West Bengal,25.2314,88.7845
+STP_KALIMPONG_NBSTC,Kalimpong,Kalimpong,Kalimpong,West Bengal,27.0594,88.4695
+STP_JALPAIGURI_SUPER_BUS_STAND,Jalpaiguri,Jalpaiguri,Jalpaiguri,West Bengal,26.5215,88.7192
+STP_GOURIPUR,Gouripur,Birati,North 24 Parganas,West Bengal,22.6685,88.4312
+STP_BONGAON,Bongaon,Bongaon,North 24 Parganas,West Bengal,23.0435,88.8315
+STP_DUTTAPHULIA,Duttaphulia,Duttaphulia,Nadia,West Bengal,23.1685,88.6942
+STP_BIKASH_BHAWAN,Bikash Bhawan,Salt Lake Sector II,North 24 Parganas,West Bengal,22.5878,88.4152
+STP_UNITECH_GATE_1,Unitech Gate 1,New Town Action Area III,North 24 Parganas,West Bengal,22.5762,88.4785
+STP_ALIPORE_ZOO,Alipore Zoo,Alipore,Kolkata,West Bengal,22.5361,88.3321
+STP_MATHPUKUR,Mathpukur,Dhapa,Kolkata,West Bengal,22.5512,88.4045
+STP_SALT_LAKE_S167,Salt Lake,Salt Lake Sector I,North 24 Parganas,West Bengal,22.5892,88.4112
+STP_NEW_BARRACKPORE,New Barrackpore,New Barrackpore,North 24 Parganas,West Bengal,22.6621,88.4412
+STP_BONGAON_MOTIGUNGE,Bongaon Motigunge,Bongaon,North 24 Parganas,West Bengal,23.0452,88.8285
+STP_BASIRHAT,Basirhat,Basirhat,North 24 Parganas,West Bengal,22.6572,88.8942
+STP_MOMINPUR,Mominpur,Mominpur,Kolkata,West Bengal,22.5295,88.3275
+STP_ELGIN_ROAD,Elgin Road,Bhowanipore,Kolkata,West Bengal,22.5382,88.3485
+STP_MOULALI,Moulali,Entally,Kolkata,West Bengal,22.5612,88.3655
+STP_KHANNA,Khanna,Shyambazar,Kolkata,West Bengal,22.5965,88.3748
+STP_HATIBAGAN,Hatibagan,Hatibagan,Kolkata,West Bengal,22.5962,88.3685
+STP_GREY_ST,Grey St,Sovabazar,Kolkata,West Bengal,22.5985,88.3642
+STP_NIMTALA_GHAT,Nimtala Ghat St,Ahiritola,Kolkata,West Bengal,22.5925,88.3522
+STP_BK_PAUL_AVE,B.K. Paul Ave,Sovabazar,Kolkata,West Bengal,22.5955,88.3585
+STP_HOWRAH_BRIDGE,Howrah Bridge,Burrabazar,Kolkata,West Bengal,22.5851,88.3468
+STP_BAKULTALA,Bakultala,Sarsuna,Kolkata,West Bengal,22.4825,88.3012
+STP_PTS,P.T.S,Hastings,Kolkata,West Bengal,22.5418,88.3422
+STP_JADAVPUR_PS,Jadavpur P.S,Jadavpur,Kolkata,West Bengal,22.4955,88.3695
+STP_PRINCE_ANWAR_SHAH_RD,Prince Anwar Shah Rd,Lake Gardens,Kolkata,West Bengal,22.5015,88.3555
+STP_TOLLYGUNGE_PHARI,Tollygunge Phari,Tollygunge,Kolkata,West Bengal,22.5025,88.3458
+STP_BIRATI,Birati,Birati,North 24 Parganas,West Bengal,22.6625,88.4315
+STP_MANICKTALA,Manicktala,Maniktala,Kolkata,West Bengal,22.5865,88.3735
+STP_GIRISH_PARK,Girish Park,Girish Park,Kolkata,West Bengal,22.5862,88.3625
+STP_MG_ROAD,M.G. Road,Burrabazar,Kolkata,West Bengal,22.5812,88.3612
+STP_SDF,SDF,Salt Lake Sector V,North 24 Parganas,West Bengal,22.5715,88.4312
+STP_CHINGRIHATA,Chingrihata,Tangra,Kolkata,West Bengal,22.5565,88.4042
+STP_TOPSIA,Topsia,Topsia,Kolkata,West Bengal,22.5422,88.3845
+STP_HARINAVI,Harinavi,Rajpur Sonarpur,South 24 Parganas,West Bengal,22.4165,88.4265
+STP_KAMALGAZI,Kamalgazi,Narendrapur,South 24 Parganas,West Bengal,22.4565,88.4025
+STP_PEERLESS_HOSPITAL,Peerless Hospital,Panchasayar,Kolkata,West Bengal,22.4815,88.3965
+STP_CENTRAL_PARK,Central Park,Salt Lake Sector I,North 24 Parganas,West Bengal,22.5872,88.4125
+STP_DANKUNI,Dankuni,Dankuni,Hooghly,West Bengal,22.6712,88.2945
+STP_CONTAI,Contai,Contai,Purba Medinipur,West Bengal,21.7785,87.7525
+STP_KRISHNANAGAR,Krishnanagar,Krishnanagar,Nadia,West Bengal,23.4012,88.4985
+STP_MECHEDA,Mecheda,Mecheda,Purba Medinipur,West Bengal,22.4145,87.8615
+STP_SAKTIGARH,Saktigarh,Saktigarh,Purba Bardhaman,West Bengal,23.2085,87.9545
+STP_BISHNUPUR,Bishnupur,Bishnupur,Bankura,West Bengal,23.0675,87.3195
+STP_BERHAMPORE,Berhampore,Berhampore,Murshidabad,West Bengal,24.0985,88.2515
+STP_FALAKATA,Falakata,Falakata,Alipurduar,West Bengal,26.5265,89.2055
+STP_MATHABHANGA,Mathabhanga,Mathabhanga,Cooch Behar,West Bengal,26.3415,89.2185
+STP_GAZOAL,Gazoal,Gazole,Malda,West Bengal,25.2185,88.1865
+STP_BUNIADPUR,Buniadpur,Buniadpur,Dakshin Dinajpur,West Bengal,25.3885,88.3815
+STP_SEVOKE,Sevoke,Sevoke,Darjeeling,West Bengal,26.8855,88.4725
+STP_TEESTA_BAZAAR,Teesta Bazaar,Teesta Bazaar,Kalimpong,West Bengal,27.0685,88.4265
+STP_CHITRAY,Chitray,Kalimpong,Kalimpong,West Bengal,27.0512,88.4585
+STP_FULBARI,Fulbari,Fulbari,Jalpaiguri,West Bengal,26.6485,88.4145
+STP_FATAPUKUR,Fatapukur,Rajganj,Jalpaiguri,West Bengal,26.5885,88.5545
+STP_RAJGANJ,Rajganj,Rajganj,Jalpaiguri,West Bengal,26.5515,88.5185
+STP_RANINAGAR,Raninagar,Jalpaiguri,Jalpaiguri,West Bengal,26.5285,88.6685
+STP_AIRPORT_G3,Airport Gate 3,Dum Dum Airport,North 24 Parganas,West Bengal,22.6512,88.4365
+STP_CHAPABERIA,Chapaberia,Bongaon,North 24 Parganas,West Bengal,23.0715,88.8085
+STP_CHALKI_BAZAR,Chalki Bazar,Bongaon,North 24 Parganas,West Bengal,23.0915,88.7845
+STP_MAMUDPUR,Mamudpur,Gopalnagar,North 24 Parganas,West Bengal,23.1125,88.7585
+STP_NATABERIA,Nataberia,Bagda,North 24 Parganas,West Bengal,23.1355,88.7285
+STP_SINDRANI,Sindrani,Bagda,North 24 Parganas,West Bengal,23.1515,88.7115
+STP_COLLEGE_MORE,College More,Salt Lake Sector V,North 24 Parganas,West Bengal,22.5735,88.4315
+STP_SALTLAKE_TANKS,Salt Lake Tanks 12-16,Salt Lake Sector II,North 24 Parganas,West Bengal,22.5815,88.4185
+STP_BELEGHATA,Beleghata,Beleghata,Kolkata,West Bengal,22.5645,88.3925
+STP_AXIS_MALL,Axis Mall,New Town Action Area I,North 24 Parganas,West Bengal,22.5785,88.4605
+STP_CITY_CENTRE_1,City Centre 1,Salt Lake Sector I,North 24 Parganas,West Bengal,22.5895,88.4085
+STP_DHAPA_ROAD,Dhapa Road,Tangra,Kolkata,West Bengal,22.5535,88.3965
+STP_PALMER_BAZAR,Palmer Bazar,Entally,Kolkata,West Bengal,22.5595,88.3745
+STP_WELLINGTON,Wellington,Bowbazar,Kolkata,West Bengal,22.5665,88.3595
+STP_BT_COLLEGE,B.T. College,New Barrackpore,North 24 Parganas,West Bengal,22.6685,88.4455
+STP_KAIKHALI,Kaikhali,Airport,North 24 Parganas,West Bengal,22.6285,88.4365
+STP_LAKETOWN,Laketown,Lake Town,North 24 Parganas,West Bengal,22.6015,88.4015
+STP_SOVABAZAR,Sovabazar,Sovabazar,Kolkata,West Bengal,22.5955,88.3655
+STP_BONGAON_78E_STAND,Bongaon 78E Stand,Bongaon,North 24 Parganas,West Bengal,23.0442,88.8295
+STP_BONGAON_1_NO,Bongaon 1 No.,Bongaon,North 24 Parganas,West Bengal,23.0385,88.8345
+STP_SUKHOBRISHTI,Sukhobrishti,New Town Action Area III,North 24 Parganas,West Bengal,22.5615,88.5045
+STP_WIPRO,Wipro,Salt Lake Sector V,North 24 Parganas,West Bengal,22.5745,88.4285
+STP_PNB,PNB,Salt Lake Sector I,North 24 Parganas,West Bengal,22.5925,88.4055
+STP_ITC_INFOTECH,ITC Infotech,New Town Action Area III,North 24 Parganas,West Bengal,22.5742,88.4795
+STP_TECHNOPOLIS,Technopolis,Salt Lake Sector V,North 24 Parganas,West Bengal,22.5782,88.4375
+KTRS_6d585df80a847d4ca7,Behala 14 No,Behala,Kolkata,West Bengal,22.5060,88.3170
+KTRS_5bdb5e731700cec925,Bonhooghly,Baranagar,North 24 Parganas,West Bengal,22.6360,88.3820
+KTRS_22f81e471de2c64955,Central,Bowbazar,Kolkata,West Bengal,22.5730,88.3540
+KTRS_f18abd4994a5291050,Chandni Chowk,Chandni Chowk,Kolkata,West Bengal,22.5670,88.3520
+KTRS_5c21d934799b47d1d8,College Street,College Street,Kolkata,West Bengal,22.5750,88.3640
+KTRS_ce96f05ff25b519358,Cossipore,Cossipore,Kolkata,West Bengal,22.6150,88.3680
+KTRS_c0598c6a03d13825d4,Diamond Plaza,Nagerbazar,North 24 Parganas,West Bengal,22.6280,88.4150
+KTRS_a253400be635497145,Dumdum Park,Dum Dum Park,North 24 Parganas,West Bengal,22.6090,88.4140
+KTRS_39b987a9825e99c23e,Ekbalpur,Ekbalpur,Kolkata,West Bengal,22.5350,88.3280
+KTRS_7422a568cadfddd6cc,Fort William,Maidan,Kolkata,West Bengal,22.5540,88.3410
+KTRS_bfac33e0371ca40f2d,Garia Metro,Garia,Kolkata,West Bengal,22.4680,88.3970
+KTRS_d54a8c50170860fe2a,Howrah Maidan,Howrah Maidan,Howrah,West Bengal,22.5890,88.3340
+KTRS_d511f33845a5bdfd32,Kalighat,Kalighat,Kolkata,West Bengal,22.5180,88.3430
+KTRS_e4ee5431cae95f2cae,Kamarhati,Kamarhati,North 24 Parganas,West Bengal,22.6720,88.3760
+KTRS_f78a077ebff38a4b5b,Kankurgachi,Kankurgachi,Kolkata,West Bengal,22.5800,88.3960
+KTRS_8e1cc1817e4bc4cf76,Kestopur,Kestopur,North 24 Parganas,West Bengal,22.6010,88.4280
+KTRS_24c8a7d07bfaeafcf4,Khanna Cinema,Shyambazar,Kolkata,West Bengal,22.5950,88.3830
+KTRS_637f1dcde1074cbb32,Lake Gardens,Lake Gardens,Kolkata,West Bengal,22.5053,88.3548
+KTRS_5050ca0eb44a4f6828,Maidan,Maidan,Kolkata,West Bengal,22.5530,88.3460
+KTRS_867abe88c7ca945335,Majherhat,Majherhat,Kolkata,West Bengal,22.5230,88.3210
+KTRS_493fdf2e75d877837c,Netaji Nagar,Netaji Nagar,Kolkata,West Bengal,22.4830,88.3620
+KTRS_719c7cdf71fc95a78e,Patipukur,Patipukur,North 24 Parganas,West Bengal,22.6150,88.3960
+KTRS_5f2c9311acaabcf9ee,Phoolbagan,Phoolbagan,Kolkata,West Bengal,22.5760,88.3920
+KTRS_ca5b04888261631edf,RG Kar,Belgachia,Kolkata,West Bengal,22.6060,88.3770
+KTRS_21196fb854ce89d10e,Rajabazar,Rajabazar,Kolkata,West Bengal,22.5790,88.3760
+KTRS_7b001da45e861ee911,Sakher Bazar,Behala,Kolkata,West Bengal,22.4860,88.3090
+KTRS_c4586916162cc7379a,Saltlake Stadium,Salt Lake,North 24 Parganas,West Bengal,22.5700,88.4050
+KTRS_a1b9b9022d48b9d5f6,Sinthi,Sinthi,Kolkata,West Bengal,22.6230,88.3870
+KTRS_8fc551624b2512bb12,South City,Jadavpur,Kolkata,West Bengal,22.5017,88.3617
+KTRS_b4c9f7e2e6050584fc,Tollygunge,Tollygunge,Kolkata,West Bengal,22.5010,88.3460
+KTRS_a58f66a410601783fa,Akra Fatak,Maheshtala,South 24 Parganas,West Bengal,22.5110,88.2485
+KTRS_9f2f897563bb891ed9,Kamal Talkies,Garden Reach,Kolkata,West Bengal,22.5445,88.2940
+KTRS_e6f1fe4e8f687fdd34,Pailan,Pailan,South 24 Parganas,West Bengal,22.4317,88.3068
+KTRS_e25053678bab224780,Shibrampur,Behala,Kolkata,West Bengal,22.4905,88.2980
+KTRS_93fcefd70f3dd4d872,Aquatica,New Town,North 24 Parganas,West Bengal,22.5625,88.4635
+KTRS_a2e061277aec7f99be,SM Nagar,Maheshtala,South 24 Parganas,West Bengal,22.5020,88.2780
+KTRS_ddb7c5b6ede51afd39,Old Dakghar,Maheshtala,South 24 Parganas,West Bengal,22.5050,88.2680
+KTRS_454752ee35b3e35ee0,Chetla Park,Chetla,Kolkata,West Bengal,22.5183,88.3376
+KTRS_ce5bb9d7a66de3b7fa,Greenfield City,Behala,Kolkata,West Bengal,22.4910,88.2880
+KTRS_1642e5b76aa6b309a5,Dakghar,Maheshtala,South 24 Parganas,West Bengal,22.5086,88.2532
+KTRS_04c2373cc4e50b95ae,China Mandir,Kasba,Kolkata,West Bengal,22.5150,88.4120
+KTRS_6450b060be50ca114d,Kestor,Sarsuna,Kolkata,West Bengal,22.4820,88.2850
+KTRS_5e3b90b726be4c3af2,Suryasen Nagar,Sarsuna,Kolkata,West Bengal,22.4841,88.2827
+KTRS_3b5d08b442c0efdb51,Barisha,Behala,Kolkata,West Bengal,22.4800,88.3120
+KTRS_1ac774a398db29b313,Boalghata,Amdanga,North 24 Parganas,West Bengal,22.7420,88.6250
+KTRS_07d0d137dbb404a059,Bandha Ghat,Salkia,Howrah,West Bengal,22.5960,88.3480
+KTRS_ff417b56f634ade6c9,Hatiara,Rajarhat,North 24 Parganas,West Bengal,22.6130,88.4450
+KTRS_4fdd1c06f36af43cb4,Dumdum Canton,Dum Dum,North 24 Parganas,West Bengal,22.6365,88.4120
+KTRS_9ebc33d0650df5f15d,Noapara,Noapara,North 24 Parganas,West Bengal,22.6400,88.3810
+KTRS_ab75a45dbd1f6ded2f,Picnic Garden,Picnic Garden,Kolkata,West Bengal,22.5306,88.3821
+KTRS_333f7d8a478645fd3e,High Court,Esplanade,Kolkata,West Bengal,22.5683,88.3433
+KTRS_334df11c59c8f94206,VIP Bazar,VIP Bazar,Kolkata,West Bengal,22.5258,88.3929
+KTRS_e498f7da6b0801d983,Julpia,Bishnupur,South 24 Parganas,West Bengal,22.3657,88.3543
+KTRS_75b404ffe3062270c9,Layalka,Baghajatin,Kolkata,West Bengal,22.4820,88.3740
+KTRS_d8aba62f72ef042f92,Bichali Ghat,Metiabruz,Kolkata,West Bengal,22.5480,88.2780
+KTRS_1e201b4035562df921,Jagardanga,Rajarhat,North 24 Parganas,West Bengal,22.6250,88.4680
+KTRS_b23a64467e50f95525,Dhanmath,Kasba,Kolkata,West Bengal,22.5176,88.3840
+KTRS_12a2b511a281666456,Pardankuni,Dankuni,Hooghly,West Bengal,22.6810,88.2971
+KTRS_2de224b8ae6335cfc4,Ramrajatala,Ramrajatala,Howrah,West Bengal,22.5780,88.2980
+KTRS_f5eab0cc58d35c2353,Ballykhal,Bally,Howrah,West Bengal,22.6514,88.3425
+KTRS_6d0946934f073e2502,B Garden,Shibpur,Howrah,West Bengal,22.5590,88.3070
+KTRS_42d8305920bb8cee26,Shibpur Td,Shibpur,Howrah,West Bengal,22.5667,88.3167
+KTRS_3a5bbc1cf469fa0a70,Ruiya Purbapara,Khardaha,North 24 Parganas,West Bengal,22.7417,88.3997
+KTRS_beba461ddccf2aeae6,Kona,Kona,Howrah,West Bengal,22.6134,88.2877
+KTRS_0ff1e8f25b54962104,Chanditala,Chanditala,Hooghly,West Bengal,22.7120,88.2580
+KTRS_d1369ab04a5ca7321b,Bakultala,Shibpur,Howrah,West Bengal,22.5620,88.3110
+KTRS_4181583ceb537c67dc,Alampur,Alampur,Howrah,West Bengal,22.5740,88.2210
+KTRS_49157284818a282574,Domjur,Domjur,Howrah,West Bengal,22.6274,88.2329
+KTRS_4e1c65423a46748ad8,Tulshiberia,Uluberia,Howrah,West Bengal,22.5916,88.0833
+KTRS_dbea37dbe9d11667a4,Kulgachia,Kulgachia,Howrah,West Bengal,22.4640,88.0420
+KTRS_a6b1c5255b81c0171f,Bagnan,Bagnan,Howrah,West Bengal,22.4658,87.9709
+KTRS_6f695eff7f544cd3c2,Shibgunge,Shyampur,Howrah,West Bengal,22.2650,88.0450
+KTRS_b00bad6ec8d8874b25,Gadiara,Gadiara,Howrah,West Bengal,22.2210,88.0560
+KTRS_1a90ecb9d831f5eb94,58 Gate,Garchumuk,Howrah,West Bengal,22.3468,88.0744
+KTRS_c3e994aef5952bc26d,Kamalpur,Shyampur,Howrah,West Bengal,22.2703,88.0439
+KTRS_50813e20048a016389,Sankrail,Sankrail,Howrah,West Bengal,22.5449,88.2192
+KTRS_19fbc56b4b2f65eed9,Amta,Amta,Howrah,West Bengal,22.5779,88.0167
+KTRS_5c9fb2a62502cfe021,Uluberia,Uluberia,Howrah,West Bengal,22.4736,88.0926
+KTRS_063ef863c17b9455d8,Dumurjola,Dumurjola,Howrah,West Bengal,22.5785,88.3130
+KTRS_f272f548c8d66c0d74,Nazat,Nazat,North 24 Parganas,West Bengal,22.4260,88.8550
+KTRS_6ba7366b733af48bbf,Dhamakhali,Dhamakhali,North 24 Parganas,West Bengal,22.3665,88.8764
+KTRS_f5423049677073e12b,Dasnagar,Dasnagar,Howrah,West Bengal,22.6041,88.3126
+KTRS_16b50421edb76134cd,Habra Station,Habra,North 24 Parganas,West Bengal,22.8409,88.6576
+KTRS_baa0892da1096c841c,Naihati Station,Naihati,North 24 Parganas,West Bengal,22.8900,88.4200
+KTRS_8c4b81ec6584029520,Kadamtala,Kadamtala,Howrah,West Bengal,22.5870,88.3150
+KTRS_b6f82db17267a3cb10,Raipur,Raipur,South 24 Parganas,West Bengal,22.3920,88.1550
+KTRS_d766b1da37921257b9,Batanagar,Batanagar,South 24 Parganas,West Bengal,22.5083,88.2232
+KTRS_443043d1182122336b,Birlapur,Birlapur,South 24 Parganas,West Bengal,22.4630,88.1450
+KTRS_bdcfd84aeb087dc5e6,Barrackpore Court,Barrackpore,North 24 Parganas,West Bengal,22.7642,88.3776
+KTRS_4c9a0f16fc9089e1ab,Joypur,Amta,Howrah,West Bengal,22.5833,88.0103
+KTRS_c6fa18cbbbc5a7c97b,Rahara Bazar,Khardaha,North 24 Parganas,West Bengal,22.7237,88.3816
+KTRS_85c217ca309001ffe1,Mohishpota,Sodepur,North 24 Parganas,West Bengal,22.7106,88.4167
+KTRS_71483bec131cf14eb9,Panchla,Panchla,Howrah,West Bengal,22.5413,88.1410
+KTRS_c569b5a60eab12039d,Madhyamgram,Madhyamgram,North 24 Parganas,West Bengal,22.6894,88.4459
+KTRS_0f8f7d4761c368c603,Chunavati,Andul,Howrah,West Bengal,22.5680,88.2730
+KTRS_0d70307cd1ecb35429,Fishery Gate,Barrackpore,North 24 Parganas,West Bengal,22.7600,88.3680
+KTRS_8b951f1888ad65258c,Rajchandrapur,Bally,Howrah,West Bengal,22.6650,88.3230
+KTRS_eb463c3fc13b45990d,Falta,Falta,South 24 Parganas,West Bengal,22.2933,88.1055
+KTRS_7b68515544ccffa3e6,Kanchrapara,Kanchrapara,North 24 Parganas,West Bengal,22.9460,88.4340
+KTRS_79c92db9fa5fb5aa85,Jaguli,Jaguli,Nadia,West Bengal,22.9456,88.5380
+KTRS_f828ae5511d1fa5013,Lakshmikantapur Station,Lakshmikantapur,South 24 Parganas,West Bengal,22.1102,88.3223
+KTRS_d2ceca38c3833e1a2b,Jumainaskar Hat,Dholahat,South 24 Parganas,West Bengal,22.0250,88.2680
+KTRS_2cc70309e48b6354e8,Bhangore,Bhangore,South 24 Parganas,West Bengal,22.5119,88.6112
+KTRS_89f4d0366bcf5f135c,Haroa Bridge,Haroa,North 24 Parganas,West Bengal,22.6065,88.6783
+KTRS_a70905ca14cb00ff94,Lauhati,Rajarhat,North 24 Parganas,West Bengal,22.5780,88.5520
+KTRS_7f4ef6267bf5748104,Bongaon,Bongaon,North 24 Parganas,West Bengal,23.0435,88.8315
+KTRS_c968f4af1b94377711,Boyra,Boyra,North 24 Parganas,West Bengal,23.1620,88.8850
+KTRS_0cb132ac65d4de08b1,Raichak,Raichak,South 24 Parganas,West Bengal,22.2187,88.1218
+KTRS_c67f1c5c8701097092,Langolpota,Rajarhat,North 24 Parganas,West Bengal,22.6245,88.5066
+KTRS_3301e0a8df2e432ba1,Shikharpur,Rajarhat,North 24 Parganas,West Bengal,22.5920,88.5320
+KTRS_dc19cad5e922f6b157,Palbazar,Jadavpur,Kolkata,West Bengal,22.4955,88.3740
+KTRS_81a16f7f3d02c521c1,Ghatakpukur,Ghatakpukur,South 24 Parganas,West Bengal,22.5020,88.5910
+KTRS_4527e72d56665a0af4,Sajirhat,Madhyamgram,North 24 Parganas,West Bengal,22.6950,88.4350
+KTRS_cba328ac2e17a9a1c2,Sodepur Girja,Sodepur,North 24 Parganas,West Bengal,22.6982,88.3895
+KTRS_cd4ba29759d2b13834,Beraberi,Rajarhat,North 24 Parganas,West Bengal,22.6150,88.4850
+KTRS_85caeb8bbf17689666,Derozio College,Rajarhat,North 24 Parganas,West Bengal,22.6285,88.4585
+KTRS_a77d0887cb760b48fb,Agarpara Station,Agarpara,North 24 Parganas,West Bengal,22.6829,88.3854
+KTRS_08f73820b1d90fbcab,Ashubabu Bazar,Belgachia,Kolkata,West Bengal,22.6085,88.3845
+KTRS_c10a1449b03361ee08,Babubazar,Kidderpore,Kolkata,West Bengal,22.5415,88.3185
+KTRS_1d3766abdd12549320,Bagbazar,Bagbazar,Kolkata,West Bengal,22.6010,88.3650
+KTRS_46f89d52625589b8a7,Baisnabghata,Patuli,Kolkata,West Bengal,22.4722,88.3878
+KTRS_dd9c6a37cea0303cec,Bank Of India,Bowbazar,Kolkata,West Bengal,22.5715,88.3635
+KTRS_6537d50d947044f224,Beck Bagan,Beck Bagan,Kolkata,West Bengal,22.5405,88.3610
+KTRS_5375b94eaff84ca94b,Behala Chowrasta,Behala,Kolkata,West Bengal,22.4980,88.3110
+KTRS_08dcd491741750c7af,Belgachia,Belgachia,Kolkata,West Bengal,22.6010,88.3850
+KTRS_70e83ad4b03b5c153e,Belgharia Rathtala,Belghoria,North 24 Parganas,West Bengal,22.6620,88.3820
+KTRS_c32e54ebd279b26329,Belgharia Station,Belghoria,North 24 Parganas,West Bengal,22.6614,88.3892
+KTRS_80450b6001cc32e65a,Beri Gopalpur,Bongaon,North 24 Parganas,West Bengal,23.0950,88.8650
+KTRS_1732672caf99c1fc55,Birati Tantkal,Birati,North 24 Parganas,West Bengal,22.6660,88.4280
+KTRS_485b2f4afee369ed75,BNR Hospital,Garden Reach,Kolkata,West Bengal,22.5465,88.3110
+KTRS_547cab8d87731a2ffe,Bowbazar,Bowbazar,Kolkata,West Bengal,22.5700,88.3600
+KTRS_33862c0f7193dfa70b,Brace Bridge,Taratala,Kolkata,West Bengal,22.5175,88.3015
+KTRS_eaeb8c8563d842017f,Eden Gardens,Maidan,Kolkata,West Bengal,22.5646,88.3433
+KTRS_cc2dbac4ff5ae9fc02,Fatehpur,Garden Reach,Kolkata,West Bengal,22.5450,88.2990
+KTRS_4cab070f8c19a13b7e,Garden Reach,Garden Reach,Kolkata,West Bengal,22.5440,88.3030
+KTRS_cc916b6eda49ea72f5,Golf Green,Golf Green,Kolkata,West Bengal,22.4925,88.3622
+KTRS_e5228bf9767506f480,Hastings,Hastings,Kolkata,West Bengal,22.5470,88.3340
+KTRS_af813acf7c3ee59de9,Hide Road,Kidderpore,Kolkata,West Bengal,22.5290,88.3130
+KTRS_c9b9a39c49f3273c41,HMG College,Garden Reach,Kolkata,West Bengal,22.5422,88.2867
+KTRS_4e7c5d94d74bed482f,Jhinjhira Bazar,Taratala,Kolkata,West Bengal,22.5190,88.2910
+KTRS_750cdd223512c0e146,Joka Bridge,Joka,Kolkata,West Bengal,22.4524,88.2997
+KTRS_e565dcb3e9f89156ae,Kanchkol,Bagda,North 24 Parganas,West Bengal,22.6420,88.5320
+KTRS_4d8a5b58e694620d4e,Kestopur Bazar,Kestopur,North 24 Parganas,West Bengal,22.5955,88.4357
+KTRS_872adcee6390efd400,Kidderpore,Kidderpore,Kolkata,West Bengal,22.5380,88.3320
+KTRS_326e81cf1625d694d7,Lalbazar,B.B.D. Bag,Kolkata,West Bengal,22.5712,88.3522
+KTRS_2d9e3299af4c635cd7,Mahamayatala,Garia,South 24 Parganas,West Bengal,22.4565,88.3990
+KTRS_3af66cb16f89036793,Mallick Bazar,Park Street,Kolkata,West Bengal,22.5495,88.3645
+KTRS_d06a0b7172c6555bcb,Maniktala,Maniktala,Kolkata,West Bengal,22.5860,88.3870
+KTRS_ac962b5eac165672fe,Metiabruz,Metiabruz,Kolkata,West Bengal,22.5455,88.2631
+KTRS_26b445d0d3da0b16f0,Mominpore,Mominpore,Kolkata,West Bengal,22.5310,88.3270
+KTRS_0613db5fb23d7b8f70,Mudiali,Garden Reach,Kolkata,West Bengal,22.5435,88.2905
+KTRS_04d23624872f8c58cd,Nature Park,Garden Reach,Kolkata,West Bengal,22.5239,88.2931
+KTRS_cce50cd48f58ab5279,Patharghata,Rajarhat,North 24 Parganas,West Bengal,22.5685,88.5248
+KTRS_4c277610f288a4caa1,Princep Ghat,Hastings,Kolkata,West Bengal,22.5562,88.3326
+KTRS_e7a733eaf41829868c,Rajabagan,Metiabruz,Kolkata,West Bengal,22.5534,88.2696
+KTRS_0b94d529dd9c321f7c,Santoshpur Station,Maheshtala,South 24 Parganas,West Bengal,22.5175,88.2610
+KTRS_83a26636c757c493a1,Shakuntala Park,Behala,Kolkata,West Bengal,22.4955,88.2945
+KTRS_8e8a171eb05f5078bc,Shilpara,Behala,Kolkata,West Bengal,22.4785,88.3085
+KTRS_d6129bed2222794f46,Sreebhumi,Lake Town,North 24 Parganas,West Bengal,22.5985,88.4025
+KTRS_331ca881a8e27190fa,Taratala,Taratala,Kolkata,West Bengal,22.5160,88.3120
+KTRS_75d0cad620267f1a1a,Thakdari,New Town,North 24 Parganas,West Bengal,22.5685,88.4585
+KTRS_fa137b7fa6cbbf4334,Ultadanga,Ultadanga,Kolkata,West Bengal,22.5910,88.3990

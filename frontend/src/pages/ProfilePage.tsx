@@ -7,22 +7,31 @@ import {
   ShieldCheck,
   CalendarDays,
   Armchair,
-  Bell,
   Lock,
   AlertCircle,
   Save,
   CheckCircle2,
   LogOut,
   Camera,
-  School,
   Smartphone,
   ChevronRight,
   MapPin,
   Sparkles,
+  Bus,
 } from 'lucide-react';
 import { useAuth } from '../context/useAuth';
 import { useToast } from '../context/useToast';
+import {
+  canSyncWithBackend,
+  fetchMyProfile,
+  mapProfileToStoredUser,
+  toBackendTravellers,
+  updatePersonalProfile,
+  updateTravelPreferences,
+} from '../api/profileApi';
 import { kolkataBannerImg, preloadKolkataBanner } from '../utils/preloadKolkataBanner';
+import type { StoredSavedTraveller } from '../utils/tokenStorage';
+import { SavedTravellersCard } from '../features/profile/SavedTravellersCard';
 
 const SignOutModal = lazy(() => import('../components/auth/SignOutModal'));
 
@@ -36,7 +45,7 @@ export const ProfilePage: FC = () => {
 
   // Form states for personal info
   const [name, setName] = useState(user?.name || 'Soumabha Majumder');
-  const [email] = useState(user?.email || 'soumabhamajumder@gmail.com');
+  const [email, setEmail] = useState(user?.email || 'soumabhamajumder@gmail.com');
   const [phone, setPhone] = useState(user?.phone || '08420360166');
   const [gender, setGender] = useState(user?.gender || 'Male');
   const [emergencyContactName, setEmergencyContactName] = useState(
@@ -46,19 +55,25 @@ export const ProfilePage: FC = () => {
     user?.emergencyContactPhone || '+91 98309 87654'
   );
 
-  // Preference states
+  // Preference & 6-person saved passenger roster states
   const [seatPreference, setSeatPreference] = useState<'lower_window' | 'upper_sleeper' | 'aisle' | 'any'>(
     user?.seatPreference || 'lower_window'
   );
-  const [whatsappNotifications, setWhatsappNotifications] = useState(
-    user?.whatsappNotifications ?? true
+  const [coachPreference, setCoachPreference] = useState<'any' | 'ac-sleeper' | 'ac-seater' | 'non-ac'>(
+    user?.coachPreference || 'any'
   );
-  const [smsNotifications, setSmsNotifications] = useState(user?.smsNotifications ?? true);
-  const [isStudent, setIsStudent] = useState(user?.isStudent ?? false);
+  const [preferredBoardingHub, setPreferredBoardingHub] = useState(
+    user?.preferredBoardingHub || 'Any Boarding Point'
+  );
+  const [savedTravellers, setSavedTravellers] = useState<StoredSavedTraveller[]>(
+    () => user?.savedTravellers ?? []
+  );
 
-  // Success banner toast
+  // Success banner toast & saving flags
   const [showSaveToast, setShowSaveToast] = useState(false);
   const [toastMessage, setToastMessage] = useState('');
+  const [isSavingPersonal, setIsSavingPersonal] = useState(false);
+  const [isSavingPreferences, setIsSavingPreferences] = useState(false);
 
   // Avatar presets
   const [avatarUrl, setAvatarUrl] = useState(
@@ -66,33 +81,151 @@ export const ProfilePage: FC = () => {
       'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=256&q=80'
   );
 
-  const handleSavePersonalInfo = (e: FormEvent) => {
+  // Sync fresh profile & preferences from PostgreSQL when ProfilePage mounts
+  useEffect(() => {
+    if (!user || !canSyncWithBackend()) return;
+
+    let cancelled = false;
+    fetchMyProfile()
+      .then((profile) => {
+        if (cancelled) return;
+        const synced = mapProfileToStoredUser(profile, user);
+        updateUser(synced);
+        setName(synced.name);
+        setEmail(synced.email);
+        if (synced.phone) setPhone(synced.phone);
+        if (synced.gender) setGender(synced.gender);
+        setEmergencyContactName(synced.emergencyContactName ?? '');
+        setEmergencyContactPhone(synced.emergencyContactPhone ?? '');
+        if (synced.avatar) setAvatarUrl(synced.avatar);
+        if (synced.seatPreference) setSeatPreference(synced.seatPreference);
+        if (synced.coachPreference) setCoachPreference(synced.coachPreference);
+        if (synced.preferredBoardingHub) setPreferredBoardingHub(synced.preferredBoardingHub);
+        setSavedTravellers(synced.savedTravellers ?? []);
+      })
+      .catch(() => {
+        // Keep cached localStorage state silently if backend is unreachable
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // Run once on mount to hydrate fresh PostgreSQL profile state
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleSavePersonalInfo = async (e: FormEvent) => {
     e.preventDefault();
-    updateUser({
-      name,
-      phone,
-      gender,
-      emergencyContactName,
-      emergencyContactPhone,
-      avatar: avatarUrl,
-    });
-    setToastMessage('Personal profile updated successfully!');
-    setShowSaveToast(true);
-    toast.success('Personal profile updated successfully!');
-    setTimeout(() => setShowSaveToast(false), 3000);
+    if (isSavingPersonal) return;
+
+    const trimmedName = name.trim();
+    const trimmedPhone = phone.trim();
+    if (trimmedName.length < 2) {
+      toast.warning('Please enter your full name (at least 2 characters).');
+      return;
+    }
+
+    setIsSavingPersonal(true);
+    try {
+      if (canSyncWithBackend()) {
+        const updatedProfile = await updatePersonalProfile({
+          fullName: trimmedName,
+          phone: trimmedPhone,
+          gender,
+          emergencyContactName: emergencyContactName.trim(),
+          emergencyContactPhone: emergencyContactPhone.trim(),
+          avatarUrl,
+        });
+        const synced = mapProfileToStoredUser(updatedProfile, user);
+        updateUser(synced);
+        setName(synced.name);
+        if (synced.phone) setPhone(synced.phone);
+      } else {
+        updateUser({
+          name: trimmedName,
+          phone: trimmedPhone,
+          gender,
+          emergencyContactName,
+          emergencyContactPhone,
+          avatar: avatarUrl,
+        });
+      }
+
+      setToastMessage('Personal profile saved to your account!');
+      setShowSaveToast(true);
+      toast.success('Personal profile updated successfully!');
+      setTimeout(() => setShowSaveToast(false), 3000);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to save personal details.';
+      toast.error(message);
+    } finally {
+      setIsSavingPersonal(false);
+    }
   };
 
-  const handleSavePreferences = () => {
-    updateUser({
-      seatPreference,
-      whatsappNotifications,
-      smsNotifications,
-      isStudent,
-    });
-    setToastMessage('Travel preferences saved!');
-    setShowSaveToast(true);
-    toast.success('Travel preferences saved!');
-    setTimeout(() => setShowSaveToast(false), 3000);
+  const handleSavedTravellersChange = async (nextList: StoredSavedTraveller[]) => {
+    const previousList = savedTravellers;
+    setSavedTravellers(nextList);
+    updateUser({ savedTravellers: nextList });
+
+    if (!canSyncWithBackend()) {
+      toast.success('Saved travellers updated for quick checkout.');
+      return;
+    }
+
+    try {
+      const updatedProfile = await updateTravelPreferences({
+        seatPreference,
+        coachPreference,
+        preferredBoardingHub,
+        savedTravellers: toBackendTravellers(nextList),
+      });
+      const synced = mapProfileToStoredUser(updatedProfile, user);
+      updateUser(synced);
+      setSavedTravellers(synced.savedTravellers ?? nextList);
+      toast.success('Saved travellers synced to your account.');
+    } catch (err: unknown) {
+      setSavedTravellers(previousList);
+      updateUser({ savedTravellers: previousList });
+      const message = err instanceof Error ? err.message : 'Could not save traveller list to database.';
+      toast.error(message);
+    }
+  };
+
+  const handleSavePreferences = async () => {
+    if (isSavingPreferences) return;
+
+    setIsSavingPreferences(true);
+    try {
+      if (canSyncWithBackend()) {
+        const updatedProfile = await updateTravelPreferences({
+          seatPreference,
+          coachPreference,
+          preferredBoardingHub,
+          savedTravellers: toBackendTravellers(savedTravellers),
+        });
+        const synced = mapProfileToStoredUser(updatedProfile, user);
+        updateUser(synced);
+        setSavedTravellers(synced.savedTravellers ?? savedTravellers);
+      } else {
+        updateUser({
+          seatPreference,
+          coachPreference,
+          preferredBoardingHub,
+          savedTravellers,
+        });
+      }
+
+      setToastMessage('Travel & booking preferences saved to database!');
+      setShowSaveToast(true);
+      toast.success('Travel & booking preferences saved!');
+      setTimeout(() => setShowSaveToast(false), 3000);
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : 'Failed to save travel preferences.';
+      toast.error(message);
+    } finally {
+      setIsSavingPreferences(false);
+    }
   };
 
   // Sign Out Confirmation Modal State
@@ -275,12 +408,6 @@ export const ProfilePage: FC = () => {
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
                 <span>{user?.role || 'Verified Traveler'}</span>
               </span>
-              {isStudent && (
-                <span className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-orange-50 text-[#A04100] text-xs font-bold border border-[#FC7728]/30 shadow-2xs">
-                  <School className="w-3.5 h-3.5 text-[#FC7728]" />
-                  <span>Student Pass Active</span>
-                </span>
-              )}
             </div>
 
             {/* High-Contrast Glassmorphic Contact Capsule */}
@@ -517,33 +644,42 @@ export const ProfilePage: FC = () => {
             <div className="pt-4 flex items-center justify-end">
               <button
                 type="submit"
-                className="px-6 py-3 rounded-xl bg-[#FC7728] hover:bg-[#E6651D] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#FC7728]/25 transition-all flex items-center gap-2 cursor-pointer active:scale-98"
+                disabled={isSavingPersonal}
+                className="px-6 py-3 rounded-xl bg-[#FC7728] hover:bg-[#E6651D] disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-md shadow-[#FC7728]/25 transition-all flex items-center gap-2 cursor-pointer active:scale-98"
               >
                 <Save className="w-4 h-4" />
-                <span>Save Personal Details</span>
+                <span>{isSavingPersonal ? 'Saving...' : 'Save Personal Details'}</span>
               </button>
             </div>
           </div>
         </form>
       )}
 
-      {/* 4. TAB 2: TRAVEL & SEAT PREFERENCES */}
+      {/* 4. TAB 2: TRAVEL PREFERENCES & SAVED TRAVELLERS */}
       {activeTab === 'preferences' && (
         <div className="space-y-6">
-          <div className="rounded-3xl p-6 sm:p-8 lg:p-10 bg-white border border-[#EAE8E4] shadow-[0_4px_24px_rgba(11,35,65,0.04)] space-y-6">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-200/60">
+          <div className="rounded-3xl p-6 sm:p-8 lg:p-10 bg-white border border-[#EAE8E4] shadow-[0_4px_24px_rgba(11,35,65,0.04)] space-y-7">
+            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-200/60">
               <div>
                 <h2 className="text-xl sm:text-2xl font-black text-[#0B2341] tracking-tight">
-                  Travel &amp; Bus Comfort
+                  Saved Travellers &amp; Booking Preferences
                 </h2>
                 <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                  Configure default preferences to automatically filter coaches on your routes.
+                  Save your seat preferences and up to 6 co-traveller profiles here so checkout fills cleanly in one tap.
                 </p>
               </div>
             </div>
 
-            {/* Seat Deck Preference */}
-            <div className="space-y-3">
+            {/* 1. Up to 6 Saved Co-Travellers for Express Checkout */}
+            <SavedTravellersCard
+              travellers={savedTravellers}
+              profileName={name}
+              profileGender={gender}
+              onChange={handleSavedTravellersChange}
+            />
+
+            {/* 2. Seat Deck Preference (Kept & Harmonized) */}
+            <div className="space-y-3 pt-1">
               <span className="text-xs font-bold text-slate-700 block">
                 Preferred Seat Position &amp; Deck
               </span>
@@ -575,7 +711,7 @@ export const ProfilePage: FC = () => {
                       }
                       className={`p-4 rounded-2xl border text-left transition-all cursor-pointer ${
                         selected
-                          ? 'bg-[#FFF0E6] border-[#FC7728] shadow-xs'
+                          ? 'bg-[#FFF5EC] border-[#FC7728] shadow-xs'
                           : 'bg-white border-slate-200 hover:bg-slate-50/70'
                       }`}
                     >
@@ -596,92 +732,81 @@ export const ProfilePage: FC = () => {
               </div>
             </div>
 
-            {/* Student Privilege Pass Toggle */}
-            <div className="p-4 sm:p-5 rounded-2xl bg-[#FBF9F5] border border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-orange-50 text-[#A04100] flex items-center justify-center shrink-0">
-                  <School className="w-5 h-5 text-[#FC7728]" />
+            {/* 3. Simple West Bengal Travel Defaults (Default Coach & Kolkata Boarding Hub) */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 pt-2 border-t border-slate-200/60">
+              {/* Default Coach Type */}
+              <div className="space-y-2.5 pt-2">
+                <div className="flex items-center gap-2">
+                  <Bus className="w-4 h-4 text-[#FC7728]" aria-hidden="true" />
+                  <span className="text-xs font-bold text-slate-700">
+                    Preferred Coach Comfort
+                  </span>
                 </div>
-                <div>
-                  <div className="text-xs sm:text-sm font-bold text-[#0B2341]">
-                    Student Privilege Concession Pass
-                  </div>
-                  <p className="text-[11px] text-slate-500">
-                    Unlocks 25% concession on West Bengal RTC (NBSTC, SBSTC) verified routes.
-                  </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  {[
+                    { id: 'any', label: 'Any Coach' },
+                    { id: 'ac-sleeper', label: 'AC Sleeper' },
+                    { id: 'ac-seater', label: 'AC Seater' },
+                    { id: 'non-ac', label: 'Budget Non-AC' },
+                  ].map((option) => {
+                    const active = coachPreference === option.id;
+                    return (
+                      <button
+                        key={option.id}
+                        type="button"
+                        onClick={() =>
+                          setCoachPreference(option.id as typeof coachPreference)
+                        }
+                        className={`px-3.5 py-2.5 rounded-xl border text-xs font-bold text-left transition-all cursor-pointer flex items-center justify-between ${
+                          active
+                            ? 'bg-[#FFF5EC] border-[#FC7728] text-[#0B2341]'
+                            : 'bg-[#FBF9F5] border-[#EAE8E4] text-slate-600 hover:bg-white'
+                        }`}
+                      >
+                        <span>{option.label}</span>
+                        {active && <span className="w-1.5 h-1.5 rounded-full bg-[#FC7728]" />}
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={isStudent}
-                  onChange={(e) => setIsStudent(e.target.checked)}
-                  className="sr-only peer"
-                />
-                <div className="w-10 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#FC7728]" />
-              </label>
-            </div>
 
-            {/* Notification Toggles */}
-            <div className="space-y-3 pt-2">
-              <span className="text-xs font-bold text-slate-700 block">
-                Dispatch &amp; Journey Communication
-              </span>
-              <div className="space-y-2.5">
-                <div className="p-4 rounded-2xl bg-[#FBF9F5] border border-slate-200 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                      <Smartphone className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs sm:text-sm font-bold text-[#0B2341]">
-                        WhatsApp Live GPS &amp; QR Pass
-                      </div>
-                      <p className="text-[11px] text-slate-500">
-                        Receive departure track link and boarding QR code on your WhatsApp.
-                      </p>
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={whatsappNotifications}
-                    onChange={(e) => setWhatsappNotifications(e.target.checked)}
-                    className="w-4 h-4 rounded text-[#FC7728] focus:ring-[#FC7728] cursor-pointer"
-                  />
+              {/* Preferred Kolkata Boarding Hub */}
+              <div className="space-y-2.5 pt-2">
+                <div className="flex items-center gap-2">
+                  <MapPin className="w-4 h-4 text-[#FC7728]" aria-hidden="true" />
+                  <label htmlFor="preferred-boarding-hub" className="text-xs font-bold text-slate-700">
+                    Preferred Kolkata Boarding Point
+                  </label>
                 </div>
-
-                <div className="p-4 rounded-2xl bg-[#FBF9F5] border border-slate-200 flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-                      <Bell className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <div className="text-xs sm:text-sm font-bold text-[#0B2341]">
-                        SMS 30-Minute Highway Alert
-                      </div>
-                      <p className="text-[11px] text-slate-500">
-                        Receive highway dispatch status and platform bay reminders via SMS.
-                      </p>
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={smsNotifications}
-                    onChange={(e) => setSmsNotifications(e.target.checked)}
-                    className="w-4 h-4 rounded text-[#FC7728] focus:ring-[#FC7728] cursor-pointer"
-                  />
-                </div>
+                <select
+                  id="preferred-boarding-hub"
+                  value={preferredBoardingHub}
+                  onChange={(e) => setPreferredBoardingHub(e.target.value)}
+                  className="w-full px-4 py-3 rounded-xl bg-[#FBF9F5] border border-[#EAE8E4] text-xs sm:text-sm font-semibold text-[#0B2341] focus:ring-2 focus:ring-[#FC7728] focus:border-transparent outline-none cursor-pointer"
+                >
+                  <option value="Any Boarding Point">Any Boarding Point (Show all stops)</option>
+                  <option value="Esplanade / Dharmatala">Esplanade / Dharmatala Central</option>
+                  <option value="Karunamoyee (Salt Lake)">Karunamoyee Hub (Salt Lake Sector II)</option>
+                  <option value="Airport Gate 1">Airport Gate No. 1 (VIP Road)</option>
+                  <option value="Howrah Station Bay">Howrah Station Bus Terminus</option>
+                  <option value="Babughat Stand">Babughat Terminus (Strand Road)</option>
+                </select>
+                <p className="text-[11px] text-slate-500">
+                  Saved as your usual pickup zone so your preferred stops are easy to spot.
+                </p>
               </div>
             </div>
 
-            <div className="pt-4 flex justify-end">
+            <div className="pt-2 flex justify-end">
               <button
                 type="button"
+                disabled={isSavingPreferences}
                 onClick={handleSavePreferences}
-                className="px-6 py-3 rounded-xl bg-[#FC7728] hover:bg-[#E6651D] text-white text-xs sm:text-sm font-bold shadow-md shadow-[#FC7728]/25 transition-all flex items-center gap-2 cursor-pointer active:scale-98"
+                className="px-6 py-3 rounded-xl bg-[#FC7728] hover:bg-[#E6651D] disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs sm:text-sm font-bold shadow-md shadow-[#FC7728]/25 transition-all flex items-center gap-2 cursor-pointer active:scale-98"
               >
                 <Save className="w-4 h-4" />
-                <span>Save Preferences</span>
+                <span>{isSavingPreferences ? 'Saving...' : 'Save Preferences'}</span>
               </button>
             </div>
           </div>

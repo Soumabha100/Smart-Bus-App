@@ -3,6 +3,13 @@ const LEGACY_TOKEN_KEY = 'roamly_jwt_token';
 const USER_KEY = 'onego_user_data';
 const LEGACY_USER_KEY = 'roamly_user_data';
 
+export interface StoredSavedTraveller {
+  id: string;
+  fullName: string;
+  age: string;
+  gender: 'female' | 'male' | 'other';
+}
+
 export interface StoredUser {
   id?: string;
   name: string;
@@ -16,6 +23,9 @@ export interface StoredUser {
   emergencyContactPhone?: string;
   gender?: string;
   seatPreference?: 'lower_window' | 'upper_sleeper' | 'aisle' | 'any';
+  coachPreference?: 'any' | 'ac-sleeper' | 'ac-seater' | 'non-ac';
+  preferredBoardingHub?: string;
+  savedTravellers?: StoredSavedTraveller[];
   whatsappNotifications?: boolean;
   smsNotifications?: boolean;
   [key: string]: unknown;

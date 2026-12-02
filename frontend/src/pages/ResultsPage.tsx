@@ -21,11 +21,12 @@ import {
   SeatSelectionModal,
   type SelectedSeatInfo,
 } from '../features/results/SeatSelectionModal';
-import { TicketCard } from '../features/results/TicketCard';
+import { TicketCard, TicketCardSkeleton } from '../features/results/TicketCard';
+import { saveBookingDraft, type BookingDraft } from '../features/booking/bookingDraft';
 import {
-  OPERATOR_GROUPS,
-  buildDateFareSummaries,
+  buildFallbackDateSummaries,
   countActiveFilters,
+  fetchDateFareSummaries,
   fetchDeparturesForSearch,
 } from '../features/results/inventory';
 import {
@@ -46,6 +47,7 @@ import {
 } from '../features/results/journeyDate';
 import type {
   BusTicket,
+  DateFareSummary,
   DepartureSlotId,
   FilterState,
   PriceBounds,
@@ -61,6 +63,8 @@ interface SearchLocationState {
   budget?: number;
   time?: string;
   mood?: string;
+  reopenTicket?: BusTicket;
+  reopenSeatIds?: string[];
 }
 
 function mapHomeTimeToSlots(timeStr?: string | null): DepartureSlotId[] {
@@ -177,14 +181,13 @@ export const ResultsPage: FC = () => {
   } | null>(null);
   const latestRequestSeqRef = useRef(0);
 
-  // Booking & modal states (reset on journey change)
-  const [selectedBusForModal, setSelectedBusForModal] = useState<BusTicket | null>(null);
-  const [editingSeatIds, setEditingSeatIds] = useState<string[]>([]);
-  const [bookingConfirmedInfo, setBookingConfirmedInfo] = useState<{
-    ticket: BusTicket;
-    seats: SelectedSeatInfo[];
-    dateIso: string;
-  } | null>(null);
+  // Booking & modal states (reset on journey change; restores cleanly when navigating Back to seats)
+  const [selectedBusForModal, setSelectedBusForModal] = useState<BusTicket | null>(
+    () => locState.reopenTicket ?? null
+  );
+  const [editingSeatIds, setEditingSeatIds] = useState<string[]>(
+    () => locState.reopenSeatIds ?? []
+  );
   const [activeHoldDemoData, setActiveHoldDemoData] = useState<{
     ticket: BusTicket;
     seatId: string;
@@ -311,7 +314,6 @@ export const ResultsPage: FC = () => {
   const clearStaleSeatState = useCallback(() => {
     setSelectedBusForModal(null);
     setEditingSeatIds([]);
-    setBookingConfirmedInfo(null);
     setActiveHoldDemoData(null);
     setActiveDemoHoldStatus(null);
   }, []);
@@ -416,18 +418,14 @@ export const ResultsPage: FC = () => {
         ) {
           return false;
         }
-        if (filters.operatorIds.length > 0) {
-          const allowedOperatorIds = OPERATOR_GROUPS.filter((g) =>
-            filters.operatorIds.includes(g.id)
-          ).flatMap((g) => g.matchOperatorIds);
-          if (!allowedOperatorIds.includes(bus.operatorId)) {
-            return false;
-          }
+        if (filters.operatorIds.length > 0 && !filters.operatorIds.includes(bus.operatorId)) {
+          return false;
         }
         return true;
       })
       .sort((a, b) => {
         if (filters.sortBy === 'cheapest') return a.price - b.price;
+        if (filters.sortBy === 'priciest') return b.price - a.price;
         if (filters.sortBy === 'earliest') {
           return parseTimeMinutes(a.departureTime) - parseTimeMinutes(b.departureTime);
         }
@@ -439,14 +437,36 @@ export const ResultsPage: FC = () => {
       });
   }, [routeDepartures, filters, priceBounds.max]);
 
-  // Nearby date strip fare summaries (recomputed dynamically whenever todayKolkataIso advances)
+  // Nearby date strip fare summaries fetched dynamically from PostgreSQL
   const visibleDates = useMemo(() => {
     void todayKolkataIso;
     return getVisibleDateWindow(windowStartIso, 6);
   }, [windowStartIso, todayKolkataIso]);
+
+  const calendarKey = `${origin}::${destination}::${windowStartIso}`;
+  const [dateCalendarState, setDateCalendarState] = useState<{
+    key: string;
+    summaries: DateFareSummary[];
+  } | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchDateFareSummaries(origin, destination, visibleDates, controller.signal)
+      .then((summaries) => {
+        if (!controller.signal.aborted) {
+          setDateCalendarState({ key: calendarKey, summaries });
+        }
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [origin, destination, visibleDates, calendarKey]);
+
   const dateSummaries = useMemo(
-    () => buildDateFareSummaries(origin, destination, visibleDates),
-    [origin, destination, visibleDates]
+    () =>
+      dateCalendarState && dateCalendarState.key === calendarKey
+        ? dateCalendarState.summaries
+        : buildFallbackDateSummaries(visibleDates),
+    [dateCalendarState, calendarKey, visibleDates]
   );
 
   // Mobile sheet Escape key & focus restoration
@@ -463,15 +483,12 @@ export const ResultsPage: FC = () => {
     return () => window.removeEventListener('keydown', handleKey);
   }, [mobileFiltersOpen]);
 
-  // Seat confirmation dialog Escape key
+  // Preload PassengerDetailsPage chunk as soon as SeatSelectionModal opens for instant transition
   useEffect(() => {
-    if (!bookingConfirmedInfo) return;
-    const handleKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setBookingConfirmedInfo(null);
-    };
-    window.addEventListener('keydown', handleKey);
-    return () => window.removeEventListener('keydown', handleKey);
-  }, [bookingConfirmedInfo]);
+    if (selectedBusForModal) {
+      void import('./PassengerDetailsPage');
+    }
+  }, [selectedBusForModal]);
 
   const activeFilterCount = countActiveFilters(filters, priceBounds.max);
 
@@ -482,14 +499,20 @@ export const ResultsPage: FC = () => {
 
   const handleConfirmSeatBooking = useCallback(
     (ticket: BusTicket, selectedSeats: SelectedSeatInfo[]) => {
-      setSelectedBusForModal(null);
-      setBookingConfirmedInfo({
+      const draft: BookingDraft = {
         ticket,
-        seats: selectedSeats,
+        selectedSeats,
+        origin,
+        destination,
         dateIso: selectedDateIso,
-      });
+        journeyDateDisplay: formatDateCompact(selectedDateIso),
+        createdAt: Date.now(),
+      };
+      saveBookingDraft(draft);
+      setSelectedBusForModal(null);
+      navigate('/booking/passenger-details', { state: { draft } });
     },
-    [selectedDateIso]
+    [origin, destination, selectedDateIso, navigate]
   );
 
   const handleContinueBooking = useCallback((ticket: BusTicket, seatId: string) => {
@@ -631,7 +654,8 @@ export const ResultsPage: FC = () => {
             className="min-h-[44px] px-3 py-2 rounded-xl bg-surface border border-[#EAE8E4] text-brand text-xs sm:text-sm font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer"
           >
             <option value="best">Recommended</option>
-            <option value="cheapest">Cheapest</option>
+            <option value="cheapest">Price: Low to High</option>
+            <option value="priciest">Price: High to Low</option>
             <option value="earliest">Earliest</option>
             <option value="fastest">Fastest</option>
             <option value="rating">Top rated</option>
@@ -718,11 +742,8 @@ export const ResultsPage: FC = () => {
             </div>
           ) : isLoading ? (
             <div className="space-y-3.5" aria-busy="true" aria-label="Loading bus departures">
-              {[0, 1].map((idx) => (
-                <div
-                  key={idx}
-                  className="bg-surface rounded-[14px] border border-[#EAE8E4] p-5 h-[178px] animate-pulse"
-                />
+              {[0, 1, 2].map((idx) => (
+                <TicketCardSkeleton key={idx} variant={idx % 2 === 0 ? 'peach' : 'blue'} />
               ))}
             </div>
           ) : routeDepartures.length === 0 ? (
@@ -867,6 +888,7 @@ export const ResultsPage: FC = () => {
       {/* SEAT SELECTION MODAL */}
       {selectedBusForModal && (
         <SeatSelectionModal
+          key={`${selectedBusForModal.id}::${editingSeatIds.join(',')}`}
           isOpen={!!selectedBusForModal}
           ticket={selectedBusForModal}
           origin={origin}
@@ -889,97 +911,6 @@ export const ResultsPage: FC = () => {
           onClose={() => setActiveHoldDemoData(null)}
           onConfirmed={handleConfirmDemoHold}
         />
-      )}
-
-      {/* SEATS SELECTED SUMMARY DIALOG */}
-      {bookingConfirmedInfo && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="seats-selected-title"
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#000D21]/55 backdrop-blur-xs animate-modal-backdrop-in"
-        >
-          <div className="w-full max-w-lg bg-surface rounded-2xl p-6 sm:p-7 border border-[#EAE8E4] shadow-2xl animate-modal-scale-in relative text-brand">
-            <button
-              type="button"
-              onClick={() => setBookingConfirmedInfo(null)}
-              aria-label="Close seat selection summary"
-              className="absolute top-4 right-4 w-9 h-9 rounded-full bg-surface-2 hover:bg-surface-3 text-ink-muted hover:text-brand flex items-center justify-center cursor-pointer transition-colors"
-            >
-              <X className="w-4 h-4" />
-            </button>
-
-            <span className="inline-block text-[11px] font-bold uppercase tracking-wider text-accent bg-accent-tint/60 px-2.5 py-0.5 rounded-full">
-              Seats selected
-            </span>
-
-            <h3 id="seats-selected-title" className="font-sans text-2xl font-extrabold text-brand mt-2">
-              {bookingConfirmedInfo.ticket.operator}
-            </h3>
-            <p className="text-xs text-ink-muted mt-0.5 mb-5">
-              {bookingConfirmedInfo.ticket.coachTypeLabel} • {formatDateCompact(bookingConfirmedInfo.dateIso)}
-            </p>
-
-            <div className="p-4 rounded-xl bg-surface-2/70 border border-[#EAE8E4] space-y-2.5 text-xs mb-5">
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-ink-muted">Route:</span>
-                <span className="font-bold text-brand">
-                  {origin} → {destination}
-                </span>
-              </div>
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-ink-muted">Seats selected:</span>
-                <div className="flex flex-wrap gap-1.5 justify-end">
-                  {bookingConfirmedInfo.seats.map((s) => (
-                    <span
-                      key={s.id}
-                      className="px-2 py-0.5 rounded-md bg-surface border border-[#EAE8E4] text-brand font-bold text-[11px]"
-                    >
-                      {s.id} ({s.deck === 'upper' ? 'Upper deck' : 'Lower deck'})
-                    </span>
-                  ))}
-                </div>
-              </div>
-              <div className="flex justify-between items-center gap-2">
-                <span className="text-ink-muted">Boarding point:</span>
-                <span className="font-semibold text-brand">
-                  {bookingConfirmedInfo.ticket.originStation} ({bookingConfirmedInfo.ticket.departureTime})
-                </span>
-              </div>
-              <div className="flex justify-between items-center pt-2 border-t border-[#EAE8E4]">
-                <span className="text-ink-muted font-medium">Total fare:</span>
-                <span className="font-sans font-extrabold text-lg text-brand tabular-nums">
-                  {formatInr(bookingConfirmedInfo.seats.reduce((sum, s) => sum + s.price, 0))}
-                </span>
-              </div>
-            </div>
-
-            <p className="text-xs text-ink-muted mb-5 leading-relaxed">
-              Seat selection is complete for this stage. Passenger details and payment checkout are next-stage prototype workflows not yet wired to a live booking service.
-            </p>
-
-            <div className="flex flex-col sm:flex-row gap-3">
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingSeatIds(bookingConfirmedInfo.seats.map((s) => s.id));
-                  setSelectedBusForModal(bookingConfirmedInfo.ticket);
-                  setBookingConfirmedInfo(null);
-                }}
-                className="w-full sm:w-1/2 min-h-[44px] py-2.5 rounded-xl border border-[#EAE8E4] hover:bg-surface-2 text-brand font-bold text-xs transition-colors cursor-pointer"
-              >
-                Change seats
-              </button>
-              <button
-                type="button"
-                onClick={() => setBookingConfirmedInfo(null)}
-                className="w-full sm:w-1/2 min-h-[44px] py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-on-accent font-bold text-xs transition-colors cursor-pointer"
-              >
-                Done
-              </button>
-            </div>
-          </div>
-        </div>
       )}
     </div>
   );

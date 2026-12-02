@@ -1,7 +1,7 @@
 import { useState, type FC } from 'react';
 import { ChevronDown, ChevronUp, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import type { BusTicket, CoachTypeId, DepartureSlotId, FilterState, PriceBounds } from './types';
-import { COACH_FILTER_OPTIONS, OPERATOR_GROUPS, countActiveFilters } from './inventory';
+import { COACH_FILTER_OPTIONS, countActiveFilters } from './inventory';
 import { formatInr } from './journeyDate';
 
 interface FilterPanelProps {
@@ -72,10 +72,21 @@ export const FilterPanelContent: FC<FilterPanelProps> = ({
     new Set(allDepartures.flatMap((b) => b.amenities))
   ).filter((a) => a !== 'Sleeper' && a !== 'Seater');
 
-  const availableOperators = OPERATOR_GROUPS.map((group) => ({
+  const availableOperators = Array.from(
+    new Map(
+      allDepartures.map((b) => [
+        b.operatorId,
+        {
+          id: b.operatorId,
+          label: b.operator,
+          badge: b.operatorType === 'government' ? 'State' : undefined,
+        },
+      ])
+    ).values()
+  ).map((group) => ({
     ...group,
-    count: allDepartures.filter((b) => group.matchOperatorIds.includes(b.operatorId)).length,
-  })).filter((g) => g.count > 0);
+    count: allDepartures.filter((b) => b.operatorId === group.id).length,
+  }));
 
   return (
     <div className="space-y-4">

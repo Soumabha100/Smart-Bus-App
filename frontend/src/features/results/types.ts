@@ -2,26 +2,22 @@ export type CoachTypeId = 'ac-sleeper' | 'ac-seater' | 'non-ac-sleeper' | 'non-a
 
 export type DepartureSlotId = 'morning' | 'afternoon' | 'evening' | 'night';
 
-export type SortOption = 'best' | 'cheapest' | 'earliest' | 'fastest' | 'rating';
+export type SortOption = 'best' | 'cheapest' | 'priciest' | 'earliest' | 'fastest' | 'rating';
 
-export type OperatorId =
-  | 'shyamoli'
-  | 'greenline'
-  | 'royal-cruiser'
-  | 'nbstc'
-  | 'sbstc'
-  | 'wbtc'
-  | 'express-line';
+export type OperatorId = string;
 
 export interface BusTicket {
   id: string;
+  routeId?: string;
+  routeNumber?: string;
   routeKey: string;
   operatorId: OperatorId;
   operator: string;
-  operatorGroupId: 'govt-wb' | 'shyamoli' | 'greenline' | 'royal-cruiser' | 'regional';
+  operatorGroupId: string;
   busType: string;
   coachTypeId: CoachTypeId;
   coachTypeLabel: string;
+  serviceCategory?: string;
   rating?: number;
   reviewsCount?: number;
   departureTime: string; // HH:mm (24h service day)
@@ -44,6 +40,8 @@ export interface BusTicket {
   boardingPoint: string;
   droppingPoint: string;
   amenities: string[];
+  viaSummary?: string | null;
+  frequencyMinMinutes?: number;
   boardingInstructions?: string;
   advisory?: string;
 }
