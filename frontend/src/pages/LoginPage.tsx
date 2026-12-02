@@ -2,6 +2,7 @@ import { useState, useEffect, type FC, type FormEvent } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { tokenStorage } from '../utils/tokenStorage';
 import { loginUser, sendOtp, verifyOtp } from '../api/authApi';
+import { hydrateStoredUserFromAuth } from '../api/profileApi';
 import { useAuth } from '../context/useAuth';
 import { useToast } from '../context/useToast';
 import { AuthLayout } from '../features/auth/AuthLayout';
@@ -113,26 +114,9 @@ export const LoginPage: FC = () => {
         otp: cleanedOtp,
       });
 
-      const user = authResponse.user;
-      const defaultAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80';
-      const fullName = `${user.firstName} ${user.lastName}`.trim();
-
-      const userData = {
-        id: user.id,
-        name: fullName || 'Verified Commuter',
-        email: user.email,
-        phone: user.phone || phone,
-        avatar: defaultAvatar,
-        role: user.role === 'ADMIN' ? 'Administrator' : 'Verified Traveler',
-        memberSince: 'November 2026',
-        isStudent: false,
-        emergencyContactName: 'Family Contact',
-        emergencyContactPhone: '+91 98309 87654',
-        gender: 'Not Specified',
-        seatPreference: 'lower_window' as const,
-        whatsappNotifications: true,
-        smsNotifications: true,
-      };
+      const userData = await hydrateStoredUserFromAuth(authResponse.user, authResponse.accessToken, {
+        phone: authResponse.user.phone || phone,
+      });
 
       tokenStorage.setToken(authResponse.accessToken);
       tokenStorage.setUser(userData);
@@ -208,26 +192,7 @@ export const LoginPage: FC = () => {
           password,
         });
 
-        const user = authResponse.user;
-        const defaultAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80';
-        const fullName = `${user.firstName} ${user.lastName}`.trim();
-
-        const userData = {
-          id: user.id,
-          name: fullName || 'Verified Commuter',
-          email: user.email,
-          phone: user.phone || '+91 98301 24567',
-          avatar: defaultAvatar,
-          role: user.role === 'ADMIN' ? 'Administrator' : 'Verified Traveler',
-          memberSince: 'November 2026',
-          isStudent: false,
-          emergencyContactName: 'Priya Sen (Sister)',
-          emergencyContactPhone: '+91 98309 87654',
-          gender: 'Male',
-          seatPreference: 'lower_window' as const,
-          whatsappNotifications: true,
-          smsNotifications: true,
-        };
+        const userData = await hydrateStoredUserFromAuth(authResponse.user, authResponse.accessToken);
 
         tokenStorage.setToken(authResponse.accessToken);
         tokenStorage.setUser(userData);

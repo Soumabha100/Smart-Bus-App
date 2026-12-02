@@ -6,6 +6,7 @@ import { Footer } from './Footer';
 export const AppLayout: FC = () => {
   const location = useLocation();
   const isAuthPage = location.pathname === '/login' || location.pathname === '/register';
+  const isCheckoutPage = location.pathname.startsWith('/booking');
 
   return (
     <div
@@ -22,8 +23,8 @@ export const AppLayout: FC = () => {
       </main>
 
       {/* Marketing 5-Column Footer: Displayed on marketing & discovery pages.
-          Auth pages (/login, /register) use the focused micro-footer in AuthLayout to preserve the backdrop artwork */}
-      {!isAuthPage && <Footer />}
+          Auth pages (/login, /register) and focused checkout routes (/booking/*) use lightweight footers */}
+      {!isAuthPage && !isCheckoutPage && <Footer />}
     </div>
   );
 };

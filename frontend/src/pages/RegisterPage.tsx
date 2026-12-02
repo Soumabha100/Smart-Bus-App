@@ -4,6 +4,7 @@ import { useForm, useWatch } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { registerSchema, type RegisterFormData } from '../schemas/authSchema';
 import { registerUser } from '../api/authApi';
+import { hydrateStoredUserFromAuth } from '../api/profileApi';
 import { useAuth } from '../context/useAuth';
 import { useToast } from '../context/useToast';
 import { AuthLayout } from '../features/auth/AuthLayout';
@@ -88,26 +89,11 @@ export const RegisterPage: FC = () => {
         password: data.password,
       });
 
-      const user = authResponse.user;
-      const defaultAvatar = 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=256&q=80';
-      const fullName = `${user.firstName} ${user.lastName}`.trim();
-
-      const userData = {
-        id: user.id,
-        name: fullName || data.name,
-        email: user.email,
-        phone: user.phone || normalizedPhone,
-        avatar: defaultAvatar,
+      const userData = await hydrateStoredUserFromAuth(authResponse.user, authResponse.accessToken, {
+        phone: authResponse.user.phone || normalizedPhone,
         role: isStudent ? 'Student Explorer' : 'Verified Traveler',
-        memberSince: 'November 2026',
-        isStudent: isStudent,
-        emergencyContactName: 'Family Contact',
-        emergencyContactPhone: '',
-        gender: 'Not Specified',
-        seatPreference: 'lower_window' as const,
-        whatsappNotifications: true,
-        smsNotifications: true,
-      };
+        isStudent,
+      });
 
       // Call login from useAuth to update both React state and localStorage
       login(userData, authResponse.accessToken);

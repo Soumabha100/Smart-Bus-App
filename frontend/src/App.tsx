@@ -20,6 +20,7 @@ const PrivacyPage = lazy(() => import('./pages/PrivacyPage'));
 const TermsPage = lazy(() => import('./pages/TermsPage'));
 const FaqPage = lazy(() => import('./pages/FaqPage'));
 const ResultsPage = lazy(() => import('./pages/ResultsPage'));
+const PassengerDetailsPage = lazy(() => import('./pages/PassengerDetailsPage'));
 const SystemStatusPage = lazy(() => import('./pages/SystemStatusPage'));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
@@ -70,8 +71,9 @@ export function App() {
                 <Route path="/terms" element={<TermsPage />} />
                 <Route path="/faq" element={<FaqPage />} />
 
-                {/* Bus Search Results */}
+                {/* Bus Search Results & Checkout */}
                 <Route path="/results" element={<ResultsPage />} />
+                <Route path="/booking/passenger-details" element={<PassengerDetailsPage />} />
 
                 {/* Sprint 0 System Health */}
                 <Route path="/system-status" element={<SystemStatusPage />} />

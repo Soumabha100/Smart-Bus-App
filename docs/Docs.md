@@ -2,7 +2,7 @@
 
 > **Repository:** West Bengal AI Smart Bus Booking Platform (One Go Bus)  
 > **Active Branch:** `feature/onego-theme-auth-ui`  
-> **Last Updated:** November 2026 (Phase 37)
+> **Last Updated:** December 2026 (Phase 47)
 
 ---
 
@@ -83,7 +83,7 @@ The website footer has been completely redesigned to match the pixel-accurate re
   - **Traveler Milestones & Perks Strip:** Dedicated 4-card metric strip directly below the banner displaying `Member Since` (tenure), `Completed Trips`, `OneGo AI Savings`, and `Favorite Corridor` with dedicated colored icon micro-containers and bold ink typography (4-column desktop, 2x2 mobile grid).
   - **Smooth Gradient Seam & Performance Pre-Decoding:** Seamless `#FEE6D3` left-edge feather mask, explicit `width={8000} height={2664}`, `fetchPriority="high"`, `decoding="async"`, and cached `img.decode()` pre-warming via `preloadKolkataBanner.ts`.
   - **Mobile Stacking:** Dedicated `aspect-[12/5]` (`min-h-[148px] max-h-[176px]`) scenic window on top with top-right Sign Out button, overlapping centered avatar (`-mt-12`), and cleanly stacked details with zero text collision over the artwork.
-  - **Tabs & Interactive Functionality:** 3 functional tabs (`Personal Information`, `Travel Preferences`, `Security & Sessions`) with live form saving, preference toggling, and active session monitoring.
+  - **Tabs & Interactive Functionality (Updated Phases 41 & 42):** 3 functional tabs (`Personal Information`, `Travel Preferences`, `Security & Sessions`), backed end-to-end by Spring Boot `/api/v1/users/me`, `/personal`, and `/preferences` and Flyway `V4__create_user_preferences_and_saved_travellers.sql` so all profile details, travel preferences, and co-travellers persist in PostgreSQL across logout and re-login. The `Travel Preferences` tab (`Saved Travellers & Booking Preferences`) features a 6-person **Saved Travellers Roster** (`SavedTravellersCard.tsx` — Name, Age, Gender stored in `saved_travellers` with `Add Myself`, edit/remove, and automatic `PassengerDetailsPage` auto-fill sync), **Preferred Seat Position & Deck** (`Lower Deck Window`, `Upper Deck Sleeper`, `Aisle Seater`), **Preferred Coach Comfort** (`Any Coach`, `AC Sleeper`, `AC Seater`, `Budget Non-AC`), and **Preferred Kolkata Boarding Point**; legacy unplanned Student Concession Pass and WhatsApp GPS / SMS 30-Min Alert blocks were removed.
 - **Backend-Synchronized Sign Out Flow & Modal (Phases 29, 32, 33 & 34):**
   - **Spring Boot Backend Endpoint:** Implemented `@PostMapping("/logout")` in `AuthController.java` expiring HTTP-only session cookies (`onego_token`, maxAge=0).
   - **Asynchronous Frontend Dispatch:** Added `logoutUser()` in `frontend/src/api/authApi.ts` invoked asynchronously inside `AuthContext.tsx` before local token purging.
@@ -106,9 +106,34 @@ The website footer has been completely redesigned to match the pixel-accurate re
   - Mobile `< lg` Filters drawer sheet with active filter badge, Escape/close focus return, and `Show N buses` apply button.
   - Canonical `coachTypeId` (`ac-sleeper` vs `ac-seater`), canonical `OPERATOR_GROUPS` matching, working `amenities` filtering, numeric `parseDurationMinutes()` sorting for `Fastest`, and dynamic schedule-derived `+1 day` arrival offsets.
   - Stale-request safe `fetchDeparturesForSearch`, loading/retry and empty-date states, and honest `Seats selected` handoff preserving `journeyDateDisplay` through `SeatSelectionModal` and `SeatHoldModal` without unsubstantiated promises or fictional held seats.
+  - **Seat Selection Modal Price & Availability Sync (Phase 38):** `SeatSelectionModal.tsx` displays live `ticket.price` (`/ seat`) immediately on open and underneath every selectable `<BusSeat>` (`showPrice`), aligns single-deck (`ac-seater` / `non-ac-seater`) vs dual-deck (`ac-sleeper` / `non-ac-sleeper`) views and selectable seat counts to `ticket.seatsLeft`, omits synthetic discounts when `ticket.originalPrice` is unset, and resets cleanly via keyed mounting in `ResultsPage.tsx`.
 
 ---
 
-## 5. Verification & Quality Gates
-- **Build Verification:** `npm --prefix frontend run build` compiles cleanly with 0 errors across 27 code-split chunks (including lazy `SignOutModal` chunk).
-- **Lint Verification:** `npm --prefix frontend run lint` passes with 0 errors and 0 warnings.
+## 5. Passenger Details Checkout Flow (`/booking/passenger-details` — Phase 39)
+
+- **Design Source (Stitch Project `9772835342865580419`):**
+  - Desktop Screen: `5e1c16845f0944a0b305d51204a4d84a` ("One Go Bus - Enter Passenger Details (Desktop)")
+  - Mobile Screen: `6ac0376c5c8a410882eda4ff2754ac0d` ("One Go Bus - Enter Passenger Details (Mobile)")
+- **Navigation & Draft Persistence (`ResultsPage.tsx`, `bookingDraft.ts`, `AppLayout.tsx`):**
+  - Clicking `Continue` inside `SeatSelectionModal` persists a `BookingDraft` (`ticket`, `selectedSeats`, `origin`, `destination`, `dateIso`, `journeyDateDisplay`) into `sessionStorage` (`onego_booking_draft_v1`) and routes directly to lazy-loaded `/booking/passenger-details` (chunk preloaded when `SeatSelectionModal` opens).
+  - Clicking `← Back to seats` returns to `/results` with `reopenTicket` and `reopenSeatIds` state so the user resumes their seat selection seamlessly; `AppLayout.tsx` hides the marketing footer on `/booking/*` routes in favor of a lightweight checkout security bar and mobile sticky bottom CTA.
+- **State-Driven Checkout Stepper (`CheckoutStepper.tsx` — Phase 40):** Clean, restrained light-mode progress indicator (`1 Seats` — `2 Passenger details` — `3 Confirm & pay`) with soft cream-orange active tint (`#FFF5EC` + `#FC7728` badge), subtle emerald checkmarks (`#ECFDF5` / `#059669`) for completed steps, and crisp `#E2E5E9` connectors (no gradients or dark pills). Integrated via `variant="inline"` inside the top header of `SeatSelectionModal.tsx` (between `One Go Bus | Choose your seats` and the close button) and via `variant="card"` at the top of `PassengerDetailsPage.tsx` (`pt-5 sm:pt-6` below `Navbar`), leaving `ResultsPage.tsx` completely uncluttered.
+- **Profile Import vs. Guest Entry & Responsive Ticket Summary (`PassengerDetailsPage.tsx`, `PassengerImportDropdown.tsx`, `JourneySummaryCard.tsx` — Updated Phase 43):**
+  - **Direct PostgreSQL Profile Sync (`GET /api/v1/users/me`):** Authenticated checkouts fetch profile and saved preferences directly from the backend API via `fetchMyProfile()` (with no `localStorage` saved-traveller fallback or Axios).
+  - **Per-Passenger Dropdown & Duplicate Guard:** Top-right `Import from profile` imports strictly the registered user's own profile (plus contact mobile/email), while each seat row (`Passenger 1`, `Passenger 2`, ...) provides a pop-up `PassengerImportDropdown` grouped into `From My Profile` and `Saved Preferences` (up to 6 saved travellers). Once any profile is assigned or typed in a passenger slot, it is locked (`Used in P1`, etc.) across all remaining passenger slots to prevent duplicate profile imports, with instant slot clear support.
+  - **Guest Users:** Displays `Sign in for saved travellers →` linking to `/login` with return-redirect (`state.from`) while preserving the `sessionStorage` booking draft and allowing full manual traveller entry.
+  - **Journey Summary:** Desktop renders a sticky perforated ticket card featuring the bespoke evening Kolkata heritage bus banner (`passengers_details_page-hero.webp`, `1817x866`, deep navy `#09213E` scrim), vertical pickup-duration-dropoff timeline, seat chips, peach `Total fare` highlight, and `Continue to payment →` visible above the fold on standard laptop/desktop viewports; mobile (`< lg`) renders a collapsible route summary card at top plus a sticky bottom fare & `Continue to payment →` action bar.
+
+---
+
+## 6. Route Explorer (`/routes` — Phases 45–46, v1.0.1)
+- **Explorer Separation:** `/routes` answers *"Which routes serve my stop or city, where do they go, and where can I get on or off?"* independently from `/` & `/results` dated seat booking.
+- **Database Schema & API (`V7` Flyway Migration):** Reviewed `bus_cities` (`18` cities) & `bus_stop_cities` table prevents whole districts from being silently treated as single cities; `BusCatalogController` serves `/operators`, `/suggestions` (grouped `Route`, `Stop`, `City`, `District`), `/routes/paged` (stop/city/district/operator filters with `matchReason` and `matchedStopBoardingLabel`), and `/routes/{routeId}` detail (`reverseDirection`, ordered stops timeline, and honest `bookingHandoff`).
+- **Light-Mode UI (`RoutesPage.tsx`, `RouteExplorerSearch.tsx`, `RouteCard.tsx`, `RouteDetailModal.tsx`):** Single search field with keyboard autocomplete, `Featured routes` editor picks + `Browse all routes`, endpoint-led cards (`Origin → Destination`, `View route →`), and a warm cream/orange light-themed modal (`#FFF7F0` → `#FFFFFF`, `animate-modal-scale-in/out`, concise stop timeline with `Boarding only` / `Drop-off only` pills, and optional map coordinates toggle).
+
+---
+
+## 7. Verification & Quality Gates
+- **Build Verification:** `npm --prefix frontend run build` (`tsc -b && vite build`) compiles cleanly with `0` errors across all output chunks, paired with `cd backend && ./mvnw test` (`25` run, `0` failures, `1` skipped `@Disabled` smoke test).
+- **Targeted Lint Verification:** `eslint` passes with `0` errors and `0` warnings across all Route Explorer, profile, checkout, and results modules. *(Full-repo lint separately flags pre-existing errors in untouched `authApi.ts` and `ToastContext.tsx`.)*

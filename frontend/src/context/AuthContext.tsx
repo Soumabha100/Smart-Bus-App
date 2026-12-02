@@ -2,11 +2,39 @@ import { useState, useEffect, useCallback, type FC, type ReactNode } from 'react
 import { tokenStorage, type StoredUser } from '../utils/tokenStorage';
 import { AuthContext } from './authContextInstance';
 import { logoutUser } from '../api/authApi';
+import { fetchMyProfile, isBackendAuthSession, mapProfileToStoredUser } from '../api/profileApi';
 import { toast } from './ToastContext';
 
 export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<StoredUser | null>(() => tokenStorage.getUser());
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => tokenStorage.isAuthenticated());
+
+  // Hydrate full profile & saved travel preferences from PostgreSQL on app load
+  useEffect(() => {
+    if (!tokenStorage.isAuthenticated() || !isBackendAuthSession()) return;
+
+    let cancelled = false;
+    fetchMyProfile()
+      .then((profile) => {
+        if (cancelled) return;
+        const hydrated = mapProfileToStoredUser(profile, tokenStorage.getUser());
+        tokenStorage.setUser(hydrated);
+        setUser(hydrated);
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        const status = (err as { status?: number })?.status;
+        if (status === 401) {
+          tokenStorage.clear();
+          setUser(null);
+          setIsAuthenticated(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Keep state synchronized with localStorage across windows/tabs
   useEffect(() => {
