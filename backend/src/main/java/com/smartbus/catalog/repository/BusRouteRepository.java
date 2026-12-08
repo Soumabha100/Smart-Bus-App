@@ -43,6 +43,16 @@ public interface BusRouteRepository extends JpaRepository<BusRoute, String> {
         JOIN FETCH r.destinationStop d
         LEFT JOIN FETCH r.service s
         LEFT JOIN FETCH s.operator op
+        ORDER BY r.routeId ASC
+        """)
+    List<BusRoute> findAllWithDetails();
+
+    @Query("""
+        SELECT r FROM BusRoute r
+        JOIN FETCH r.originStop o
+        JOIN FETCH r.destinationStop d
+        LEFT JOIN FETCH r.service s
+        LEFT JOIN FETCH s.operator op
         WHERE r.routeId = :routeId
         """)
     Optional<BusRoute> findDetailedById(@Param("routeId") String routeId);

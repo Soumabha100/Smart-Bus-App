@@ -2,6 +2,7 @@ import { type FC } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Navbar } from './Navbar';
 import { Footer } from './Footer';
+import { GuestAiImportModal } from '../ai/GuestAiImportModal';
 
 export const AppLayout: FC = () => {
   const location = useLocation();
@@ -25,6 +26,9 @@ export const AppLayout: FC = () => {
       {/* Marketing 5-Column Footer: Displayed on marketing & discovery pages.
           Auth pages (/login, /register) and focused checkout routes (/booking/*) use lightweight footers */}
       {!isAuthPage && !isCheckoutPage && <Footer />}
+
+      {/* Optional Guest-to-Account AI History Import Prompt */}
+      <GuestAiImportModal />
     </div>
   );
 };
