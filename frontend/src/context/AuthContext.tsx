@@ -3,7 +3,10 @@ import { tokenStorage, type StoredUser } from '../utils/tokenStorage';
 import { AuthContext } from './authContextInstance';
 import { logoutUser } from '../api/authApi';
 import { fetchMyProfile, isBackendAuthSession, mapProfileToStoredUser } from '../api/profileApi';
+import { getImportableGuestConversations } from '../utils/aiHistoryStorage';
 import { toast } from './ToastContext';
+
+const GUEST_IMPORT_PENDING_KEY = 'onego_ai_import_pending';
 
 export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<StoredUser | null>(() => tokenStorage.getUser());
@@ -26,6 +29,7 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
         const status = (err as { status?: number })?.status;
         if (status === 401) {
           tokenStorage.clear();
+          sessionStorage.removeItem(GUEST_IMPORT_PENDING_KEY);
           setUser(null);
           setIsAuthenticated(false);
         }
@@ -34,6 +38,19 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  // Automatically clear stale account session on expired/rejected JWT responses
+  useEffect(() => {
+    const handleAuthExpired = () => {
+      tokenStorage.clear();
+      sessionStorage.removeItem(GUEST_IMPORT_PENDING_KEY);
+      setUser(null);
+      setIsAuthenticated(false);
+      toast.warning('Your session expired. Switched back to guest mode.');
+    };
+    window.addEventListener('onego:auth-expired', handleAuthExpired);
+    return () => window.removeEventListener('onego:auth-expired', handleAuthExpired);
   }, []);
 
   // Keep state synchronized with localStorage across windows/tabs
@@ -51,6 +68,15 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
     tokenStorage.setUser(userData);
     setUser(userData);
     setIsAuthenticated(true);
+
+    if (token !== 'onego_jwt_token_sample' && getImportableGuestConversations().length > 0) {
+      try {
+        sessionStorage.setItem(GUEST_IMPORT_PENDING_KEY, '1');
+        window.dispatchEvent(new Event('onego:guest-import-available'));
+      } catch {
+        // Ignore sessionStorage errors
+      }
+    }
   }, []);
 
   const logout = useCallback(async () => {
@@ -60,6 +86,11 @@ export const AuthProvider: FC<{ children: ReactNode }> = ({ children }) => {
       console.warn('Failed to notify backend on logout:', err);
     } finally {
       tokenStorage.clear();
+      try {
+        sessionStorage.removeItem(GUEST_IMPORT_PENDING_KEY);
+      } catch {
+        // Ignore
+      }
       setUser(null);
       setIsAuthenticated(false);
       toast.success('Logged out successfully');

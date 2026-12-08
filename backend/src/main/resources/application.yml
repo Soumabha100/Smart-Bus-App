@@ -63,6 +63,11 @@ sms:
     auth-token: ${TWILIO_AUTH_TOKEN:}
     from-phone: ${TWILIO_FROM_PHONE:}
 
+ai:
+  gemini:
+    api-key: ${GEMINI_API_KEY:}
+    model: ${GEMINI_MODEL:gemini-2.5-flash}
+
 logging:
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"
