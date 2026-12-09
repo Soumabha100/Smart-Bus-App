@@ -2,7 +2,7 @@
 
 > **Repository:** West Bengal AI Smart Bus Booking Platform (One Go Bus)  
 > **Active Branch:** `feature/onego-theme-auth-ui`  
-> **Last Updated:** December 2026 (Phase 47)
+> **Last Updated:** December 2026 (Phase 49)
 
 ---
 
@@ -110,15 +110,18 @@ The website footer has been completely redesigned to match the pixel-accurate re
 
 ---
 
-## 5. Passenger Details Checkout Flow (`/booking/passenger-details` — Phase 39)
+## 5. 4-Step Checkout Flow: Seats → Destination → Passenger Details → Confirm & Pay (`/results` & `/booking/passenger-details` — Phases 39–48)
 
 - **Design Source (Stitch Project `9772835342865580419`):**
   - Desktop Screen: `5e1c16845f0944a0b305d51204a4d84a` ("One Go Bus - Enter Passenger Details (Desktop)")
   - Mobile Screen: `6ac0376c5c8a410882eda4ff2754ac0d` ("One Go Bus - Enter Passenger Details (Mobile)")
-- **Navigation & Draft Persistence (`ResultsPage.tsx`, `bookingDraft.ts`, `AppLayout.tsx`):**
-  - Clicking `Continue` inside `SeatSelectionModal` persists a `BookingDraft` (`ticket`, `selectedSeats`, `origin`, `destination`, `dateIso`, `journeyDateDisplay`) into `sessionStorage` (`onego_booking_draft_v1`) and routes directly to lazy-loaded `/booking/passenger-details` (chunk preloaded when `SeatSelectionModal` opens).
-  - Clicking `← Back to seats` returns to `/results` with `reopenTicket` and `reopenSeatIds` state so the user resumes their seat selection seamlessly; `AppLayout.tsx` hides the marketing footer on `/booking/*` routes in favor of a lightweight checkout security bar and mobile sticky bottom CTA.
-- **State-Driven Checkout Stepper (`CheckoutStepper.tsx` — Phase 40):** Clean, restrained light-mode progress indicator (`1 Seats` — `2 Passenger details` — `3 Confirm & pay`) with soft cream-orange active tint (`#FFF5EC` + `#FC7728` badge), subtle emerald checkmarks (`#ECFDF5` / `#059669`) for completed steps, and crisp `#E2E5E9` connectors (no gradients or dark pills). Integrated via `variant="inline"` inside the top header of `SeatSelectionModal.tsx` (between `One Go Bus | Choose your seats` and the close button) and via `variant="card"` at the top of `PassengerDetailsPage.tsx` (`pt-5 sm:pt-6` below `Navbar`), leaving `ResultsPage.tsx` completely uncluttered.
+- **4-Step Sequence & Unified Full-Scale Modal (`SeatSelectionModal.tsx`, `DestinationStopsStep.tsx`, `StopPointDropdown.tsx`, `ResultsPage.tsx`, `bookingDraft.ts`, `AppLayout.tsx` — Phases 48–49):**
+  - **Step 1 (`Seats`) → Step 2 (`Stops`) Full-Modal Seamless Transition:** `SeatSelectionModal` keeps a single persistent `max-w-[1360px] max-h-[92vh] rounded-[30px]` (`100dvh` sheet on mobile `< sm`) warm frosted glassmorphic shell with Howrah Bridge ambient glow across both steps and prefetches stops from `GET /api/v1/catalog/routes/{routeId}` on open so switching steps crossfades cleanly (`280ms cubic-bezier(0.16, 1, 0.3, 1)`) with zero modal resize or unmount.
+  - **Vector Illustration Slot, Connected Selectors & Interactive Route Timeline (`DestinationStopsStep.tsx`, `StopPointDropdown.tsx`):** Left column (`5/12`) includes a dedicated custom vector artwork showcase frame (`#stops-vector-illustration-slot` / `illustrationSrc` prop rendering a clean Bengal corridor vector illustration by default until replaced with an uploaded SVG/WebP asset) above the frosted stop selection card (`Choose your stops`, `Change seats`, and connected emerald `BOARDING POINT` + warm orange `DROP-OFF POINT` custom searchable dropdowns). Right column (`7/12`) shows `Full route` (`N stops`) along a gradient `16834A -> 0B2341 -> FC7728` active corridor rail; clicking any eligible stop smoothly expands (`grid-rows-[0fr/1fr]`) only that row to reveal emerald `Board here` and/or orange `Get off here` pills synchronized live. Mobile (`< lg`) collapses the route under `View route · N stops`.
+  - **Persistent Frosted Bottom Action Bar:** Unified bottom bar displaying `Total fare` + `Taxes included` alongside One Go Bus's primary orange `Continue to passengers →` CTA.
+  - **Step 2 (`Stops`) → Step 3 (`Passengers`):** Confirming persists a `BookingDraft` (`ticket` with updated stop stations/localities, `boardingStopId`, `droppingStopId`, `selectedSeats`, `origin`, `destination`, `dateIso`, `journeyDateDisplay`) into `sessionStorage` (`onego_booking_draft_v1`) and routes to lazy-loaded `/booking/passenger-details`.
+  - **Bidirectional Navigation:** Clicking `← Back to boarding & drop` or the `Stops` step in `CheckoutStepper` returns to `/results` with `reopenStep: 'destination'` and preserved `selectedSeats`, `boardingStopId`, and `droppingStopId`; clicking `Change seats` or `Seats` transitions smoothly back to Step 1 in place. `AppLayout.tsx` hides the marketing footer on `/booking/*` routes in favor of a lightweight checkout security bar and mobile sticky bottom CTA.
+- **4-Step Checkout Stepper (`CheckoutStepper.tsx` — Updated Phase 49):** State-driven progression indicator (`Seats → Stops → Passengers → Payment`) integrated via `variant="inline"` across Step 1 and Step 2 modal headers (`variant="card"` on `PassengerDetailsPage.tsx`), leaving `ResultsPage.tsx` uncluttered.
 - **Profile Import vs. Guest Entry & Responsive Ticket Summary (`PassengerDetailsPage.tsx`, `PassengerImportDropdown.tsx`, `JourneySummaryCard.tsx` — Updated Phase 43):**
   - **Direct PostgreSQL Profile Sync (`GET /api/v1/users/me`):** Authenticated checkouts fetch profile and saved preferences directly from the backend API via `fetchMyProfile()` (with no `localStorage` saved-traveller fallback or Axios).
   - **Per-Passenger Dropdown & Duplicate Guard:** Top-right `Import from profile` imports strictly the registered user's own profile (plus contact mobile/email), while each seat row (`Passenger 1`, `Passenger 2`, ...) provides a pop-up `PassengerImportDropdown` grouped into `From My Profile` and `Saved Preferences` (up to 6 saved travellers). Once any profile is assigned or typed in a passenger slot, it is locked (`Used in P1`, etc.) across all remaining passenger slots to prevent duplicate profile imports, with instant slot clear support.
@@ -135,5 +138,5 @@ The website footer has been completely redesigned to match the pixel-accurate re
 ---
 
 ## 7. Verification & Quality Gates
-- **Build Verification:** `npm --prefix frontend run build` (`tsc -b && vite build`) compiles cleanly with `0` errors across all output chunks, paired with `cd backend && ./mvnw test` (`25` run, `0` failures, `1` skipped `@Disabled` smoke test).
-- **Targeted Lint Verification:** `eslint` passes with `0` errors and `0` warnings across all Route Explorer, profile, checkout, and results modules. *(Full-repo lint separately flags pre-existing errors in untouched `authApi.ts` and `ToastContext.tsx`.)*
+- **Build Verification:** `npm --prefix frontend run build` (`tsc -b && vite build`) compiles cleanly with `0` errors across all output chunks (`2284` modules, built in `316ms`), paired with `cd backend && ./mvnw test` (`28` run, `0` failures, `1` skipped).
+- **Targeted Lint Verification:** `eslint` passes with `0` errors and `0` warnings across all touched checkout, stop dropdown, and results modules (`CheckoutStepper.tsx`, `bookingDraft.ts`, `StopPointDropdown.tsx`, `DestinationStopsStep.tsx`, `SeatSelectionModal.tsx`, `ResultsPage.tsx`, `PassengerDetailsPage.tsx`). *(Full-repo lint separately flags pre-existing errors in untouched `authApi.ts` and `ToastContext.tsx`.)*

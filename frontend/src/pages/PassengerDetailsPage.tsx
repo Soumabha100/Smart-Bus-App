@@ -315,26 +315,33 @@ export const PassengerDetailsPage: FC = () => {
     []
   );
 
-  const handleBackToSeats = useCallback(() => {
-    if (!draft) {
-      navigate('/results');
-      return;
-    }
-    const params = new URLSearchParams({
-      from: draft.origin,
-      to: draft.destination,
-      date: draft.dateIso,
-    });
-    navigate(`/results?${params.toString()}`, {
-      state: {
+  const handleBackToStep = useCallback(
+    (targetStep: 'seats' | 'destination') => {
+      if (!draft) {
+        navigate('/results');
+        return;
+      }
+      const params = new URLSearchParams({
         from: draft.origin,
         to: draft.destination,
         date: draft.dateIso,
-        reopenTicket: draft.ticket,
-        reopenSeatIds: draft.selectedSeats.map((s) => s.id),
-      },
-    });
-  }, [draft, navigate]);
+      });
+      navigate(`/results?${params.toString()}`, {
+        state: {
+          from: draft.origin,
+          to: draft.destination,
+          date: draft.dateIso,
+          reopenStep: targetStep,
+          reopenTicket: draft.ticket,
+          reopenSeatIds: draft.selectedSeats.map((s) => s.id),
+          reopenSelectedSeats: draft.selectedSeats,
+          reopenBoardingStopId: draft.boardingStopId,
+          reopenDroppingStopId: draft.droppingStopId,
+        },
+      });
+    },
+    [draft, navigate]
+  );
 
   const validateAndContinue = useCallback(() => {
     if (!draft) return;
@@ -436,9 +443,14 @@ export const PassengerDetailsPage: FC = () => {
         {/* Centered, State-Driven Checkout Stepper below Floating Navbar */}
         <CheckoutStepper
           currentStep={confirmedCheckout ? 'payment' : 'passengers'}
-          completedSteps={confirmedCheckout ? ['seats', 'passengers'] : ['seats']}
+          completedSteps={
+            confirmedCheckout
+              ? ['seats', 'destination', 'passengers']
+              : ['seats', 'destination']
+          }
           onStepSelect={(step) => {
-            if (step === 'seats') handleBackToSeats();
+            if (step === 'seats') handleBackToStep('seats');
+            if (step === 'destination') handleBackToStep('destination');
             if (step === 'passengers' && confirmedCheckout) {
               setConfirmedCheckout(null);
             }
@@ -460,11 +472,11 @@ export const PassengerDetailsPage: FC = () => {
           <div className="mb-1.5 flex items-center justify-between gap-2">
             <button
               type="button"
-              onClick={handleBackToSeats}
+              onClick={() => handleBackToStep('destination')}
               className="inline-flex items-center gap-1.5 text-accent font-bold text-xs sm:text-sm tracking-wide hover:underline cursor-pointer rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
             >
               <ArrowLeft className="w-4 h-4 stroke-[2.5]" aria-hidden="true" />
-              <span>Back to seats</span>
+              <span>Back to boarding &amp; drop</span>
             </button>
 
             <Link
@@ -887,7 +899,7 @@ export const PassengerDetailsPage: FC = () => {
             </div>
 
             <p className="text-xs text-ink-muted mb-5 leading-relaxed">
-              Your passenger roster has been validated and saved locally. The Step 3 Payment Gateway screen will be connected in the next sprint phase.
+              Your passenger roster has been validated and saved locally. The Step 4 Confirm &amp; Pay gateway will be connected in the next sprint phase.
             </p>
 
             <div className="flex flex-col sm:flex-row gap-3">
@@ -900,7 +912,13 @@ export const PassengerDetailsPage: FC = () => {
               </button>
               <button
                 type="button"
-                onClick={handleBackToSeats}
+                onClick={() =>
+                  navigate(
+                    `/results?from=${encodeURIComponent(draft.origin)}&to=${encodeURIComponent(
+                      draft.destination
+                    )}&date=${encodeURIComponent(draft.dateIso)}`
+                  )
+                }
                 className="w-full sm:w-1/2 min-h-[44px] py-2.5 rounded-xl bg-[#FC7728] hover:bg-[#eb671b] text-[#0B2341] font-extrabold text-xs transition-colors cursor-pointer"
               >
                 Back to results

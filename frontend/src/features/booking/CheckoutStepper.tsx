@@ -1,7 +1,7 @@
 import { memo, type FC, type ReactNode } from 'react';
 import { Check } from 'lucide-react';
 
-export type CheckoutStepId = 'seats' | 'passengers' | 'payment';
+export type CheckoutStepId = 'seats' | 'destination' | 'passengers' | 'payment';
 
 interface StepDefinition {
   id: CheckoutStepId;
@@ -18,15 +18,21 @@ const CHECKOUT_STEPS: StepDefinition[] = [
     mobileLabel: 'Seats',
   },
   {
-    id: 'passengers',
+    id: 'destination',
     stepNum: 2,
-    label: 'Passenger details',
-    mobileLabel: 'Details',
+    label: 'Stops',
+    mobileLabel: 'Stops',
+  },
+  {
+    id: 'passengers',
+    stepNum: 3,
+    label: 'Passengers',
+    mobileLabel: 'Passengers',
   },
   {
     id: 'payment',
-    stepNum: 3,
-    label: 'Confirm & pay',
+    stepNum: 4,
+    label: 'Payment',
     mobileLabel: 'Pay',
   },
 ];
@@ -36,8 +42,8 @@ export interface CheckoutStepperProps {
   completedSteps?: CheckoutStepId[];
   clickableSteps?: CheckoutStepId[];
   onStepSelect?: (step: CheckoutStepId) => void;
-  /** 'inline' embeds cleanly inside SeatSelectionModal's header; 'card' renders a centered light bar below Navbar. */
-  variant?: 'card' | 'inline';
+  /** 'inline' embeds in modal headers; 'minimal' renders restrained monochrome navy steps; 'card' renders bar below Navbar. */
+  variant?: 'card' | 'inline' | 'minimal';
   rightSlot?: ReactNode;
   className?: string;
 }
@@ -62,7 +68,67 @@ export const CheckoutStepper: FC<CheckoutStepperProps> = memo(
         CHECKOUT_STEPS.slice(0, Math.max(0, activeIndex)).map((s) => s.id)
     );
 
-    const stepList = (
+    const isMinimal = variant === 'minimal';
+
+    const stepList = isMinimal ? (
+      <nav aria-label="Checkout progress" className="flex items-center justify-center">
+        <ol className="flex items-center justify-center gap-2 sm:gap-3">
+          {CHECKOUT_STEPS.map((step, index) => {
+            const isActive = step.id === currentStep;
+            const isCompleted = !isActive && derivedCompleted.has(step.id);
+            const isClickable =
+              Boolean(onStepSelect) &&
+              (isCompleted || Boolean(clickableSteps?.includes(step.id)));
+
+            const content = (
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+                {isCompleted && (
+                  <span className="w-4 h-4 rounded-full bg-[#EFF3F7] text-[#0B2341] inline-flex items-center justify-center shrink-0">
+                    <Check className="w-2.5 h-2.5 stroke-[2.75]" aria-hidden="true" />
+                  </span>
+                )}
+                <span
+                  className={`text-[13px] tracking-tight ${
+                    isActive
+                      ? 'font-semibold text-[#0B2341] underline decoration-[#0B2341] decoration-2 underline-offset-[6px]'
+                      : isCompleted
+                      ? 'font-medium text-[#142338]'
+                      : 'font-normal text-[#526174]/80'
+                  }`}
+                >
+                  {step.label}
+                </span>
+              </span>
+            );
+
+            return (
+              <li key={step.id} className="flex items-center gap-2 sm:gap-3 shrink-0">
+                {isClickable ? (
+                  <button
+                    type="button"
+                    onClick={() => onStepSelect?.(step.id)}
+                    className="py-1 rounded-md hover:text-[#0B2341] transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0B2341]"
+                    title={`Return to ${step.label}`}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div aria-current={isActive ? 'step' : undefined} className="py-1">
+                    {content}
+                  </div>
+                )}
+
+                {index < CHECKOUT_STEPS.length - 1 && (
+                  <span aria-hidden="true" className="text-xs text-[#C4C9D0] select-none">
+                    →
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+    ) : (
       <nav aria-label="Checkout progress" className="flex items-center justify-center">
         <ol className="flex items-center justify-center gap-1.5 sm:gap-2.5">
           {CHECKOUT_STEPS.map((step, index) => {
@@ -77,7 +143,7 @@ export const CheckoutStepper: FC<CheckoutStepperProps> = memo(
             const inner = (
               <>
                 <span
-                  className={`w-5 h-5 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0 transition-colors ${
+                  className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full flex items-center justify-center text-[10px] sm:text-[11px] font-bold shrink-0 transition-colors ${
                     isActive
                       ? 'bg-[#FC7728] text-white'
                       : isCompleted
@@ -86,14 +152,14 @@ export const CheckoutStepper: FC<CheckoutStepperProps> = memo(
                   }`}
                 >
                   {isCompleted ? (
-                    <Check className="w-3 h-3 stroke-[2.75]" aria-hidden="true" />
+                    <Check className="w-2.5 h-2.5 sm:w-3 sm:h-3 stroke-[2.75]" aria-hidden="true" />
                   ) : (
                     step.stepNum
                   )}
                 </span>
 
                 <span className="font-sans tracking-tight whitespace-nowrap">
-                  <span className="sm:hidden text-xs">{step.mobileLabel}</span>
+                  <span className="sm:hidden text-[11px]">{step.mobileLabel}</span>
                   <span className="hidden sm:inline text-[13px]">{step.label}</span>
                 </span>
               </>
@@ -105,7 +171,7 @@ export const CheckoutStepper: FC<CheckoutStepperProps> = memo(
                   <button
                     type="button"
                     onClick={() => onStepSelect?.(step.id)}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[#0B2341] font-semibold hover:bg-[#F5F3EF] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FC7728]"
+                    className="inline-flex items-center gap-1 sm:gap-1.5 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full text-[#0B2341] font-semibold hover:bg-[#F5F3EF] transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FC7728]"
                     title={`Return to ${step.label}`}
                   >
                     {inner}
@@ -113,10 +179,10 @@ export const CheckoutStepper: FC<CheckoutStepperProps> = memo(
                 ) : (
                   <div
                     aria-current={isActive ? 'step' : undefined}
-                    className={`inline-flex items-center gap-1.5 rounded-full transition-colors ${
+                    className={`inline-flex items-center gap-1 sm:gap-1.5 rounded-full transition-colors ${
                       isActive
-                        ? 'bg-[#FFF5EC] border border-[#FC7728]/35 px-3 py-1 text-[#0B2341] font-bold'
-                        : 'px-1.5 py-1 text-[#64748B] font-medium'
+                        ? 'bg-[#FFF5EC] border border-[#FC7728]/35 px-2 sm:px-3 py-0.5 sm:py-1 text-[#0B2341] font-bold'
+                        : 'px-1 sm:px-1.5 py-0.5 sm:py-1 text-[#64748B] font-medium'
                     }`}
                   >
                     {inner}
@@ -126,7 +192,7 @@ export const CheckoutStepper: FC<CheckoutStepperProps> = memo(
                 {index < CHECKOUT_STEPS.length - 1 && (
                   <span
                     aria-hidden="true"
-                    className={`h-[1.5px] w-4 sm:w-8 rounded-full mx-1 sm:mx-1.5 transition-colors ${
+                    className={`h-[1.5px] w-2 sm:w-8 rounded-full mx-0.5 sm:mx-1.5 transition-colors ${
                       connectorPassed ? 'bg-[#A7F3D0]' : 'bg-[#E2E5E9]'
                     }`}
                   />
@@ -138,7 +204,7 @@ export const CheckoutStepper: FC<CheckoutStepperProps> = memo(
       </nav>
     );
 
-    if (variant === 'inline') {
+    if (variant === 'inline' || variant === 'minimal') {
       return <div className={className}>{stepList}</div>;
     }
 

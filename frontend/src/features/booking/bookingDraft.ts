@@ -26,6 +26,8 @@ export interface BookingDraft {
   selectedSeats: SelectedSeatInfo[];
   origin: string;
   destination: string;
+  boardingStopId?: string;
+  droppingStopId?: string;
   dateIso: string;
   journeyDateDisplay: string;
   createdAt: number;

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback, type FC } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef, type FC } from 'react';
 import {
   CalendarDays,
   Clock3,
@@ -11,9 +11,12 @@ import {
   ChevronRight,
   Check,
 } from 'lucide-react';
+import { fetchCatalogRouteDetail, type BusRouteDetail } from '../../api/catalogApi';
 import type { BusTicket } from './types';
 import { BusSeat, type SeatStatus } from '../../components/ui/BusSeat';
 import { CheckoutStepper } from '../booking/CheckoutStepper';
+import { DestinationStopsStep } from './DestinationStopsStep';
+import type { StopPointOption } from './StopPointDropdown';
 import onegoLuxuryCoachImg from '../../assets/onego-luxury-coach.png';
 import howrahBridgeImg from '../../assets/howrah-bridge-sunrise.jpg';
 
@@ -30,9 +33,16 @@ interface SeatSelectionModalProps {
   origin: string;
   destination: string;
   journeyDateDisplay?: string;
+  initialStep?: 'seats' | 'destination';
   initialSelectedSeatIds?: string[];
+  initialBoardingStopId?: string;
+  initialDroppingStopId?: string;
   onClose: () => void;
-  onConfirmBooking: (ticket: BusTicket, selectedSeats: SelectedSeatInfo[]) => void;
+  onConfirmBooking: (
+    ticket: BusTicket,
+    selectedSeats: SelectedSeatInfo[],
+    stops?: { boarding: StopPointOption; dropping: StopPointOption }
+  ) => void;
 }
 
 interface SeatLayoutItem {
@@ -145,10 +155,26 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
   origin,
   destination,
   journeyDateDisplay,
+  initialStep = 'seats',
   initialSelectedSeatIds = [],
+  initialBoardingStopId = '',
+  initialDroppingStopId = '',
   onClose,
   onConfirmBooking,
 }) => {
+  const modalBodyRef = useRef<HTMLDivElement>(null);
+  const [activeStep, setActiveStep] = useState<'seats' | 'destination'>(initialStep);
+
+  // Selected boarding & dropping stops (persisted across Step 1 <-> Step 2 transitions)
+  const [selectedBoardingId, setSelectedBoardingId] = useState<string>(initialBoardingStopId);
+  const [selectedDroppingId, setSelectedDroppingId] = useState<string>(initialDroppingStopId);
+
+  // Prefetched dynamic PostgreSQL route detail & ordered stops
+  const [routeDetail, setRouteDetail] = useState<BusRouteDetail | null>(null);
+  const [isLoadingRoute, setIsLoadingRoute] = useState(false);
+  const [routeError, setRouteError] = useState<string | null>(null);
+  const [reloadRouteNonce, setReloadRouteNonce] = useState(0);
+
   const isSleeperBus =
     ticket.coachTypeId === 'ac-sleeper' ||
     ticket.coachTypeId === 'non-ac-sleeper' ||
@@ -169,6 +195,43 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
 
   // Selected Seats State (starts empty unless editing an existing selection)
   const [selectedSeatIds, setSelectedSeatIds] = useState<string[]>(initialSelectedSeatIds);
+
+  // Background-fetch route stops as soon as modal opens so switching to Destination is instant
+  useEffect(() => {
+    if (!isOpen || !ticket.routeId) return;
+    const controller = new AbortController();
+    Promise.resolve().then(() => {
+      if (controller.signal.aborted) return;
+      setIsLoadingRoute(true);
+      setRouteError(null);
+    });
+
+    fetchCatalogRouteDetail(ticket.routeId, controller.signal)
+      .then((res) => {
+        if (!controller.signal.aborted) {
+          setRouteDetail(res);
+        }
+      })
+      .catch((err: unknown) => {
+        if (!controller.signal.aborted && (err as { name?: string })?.name !== 'AbortError') {
+          setRouteError(
+            err instanceof Error ? err.message : 'Unable to load route stops from server.'
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingRoute(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [isOpen, ticket.routeId, reloadRouteNonce]);
+
+  const switchStep = useCallback((nextStep: 'seats' | 'destination') => {
+    setActiveStep(nextStep);
+    modalBodyRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
 
   // Purely derived selected seats array with dynamic price and type
   const selectedSeats: SelectedSeatInfo[] = useMemo(() => {
@@ -291,14 +354,16 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
     return selectedSeats.map((s) => s.id).join(', ');
   }, [selectedSeats]);
 
+  const isStopsStep = activeStep === 'destination';
+
   if (!isOpen) return null;
 
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-labelledby="seat-booking-modal-title"
-      className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 md:p-6 bg-[#000D21]/50 backdrop-blur-md overflow-y-auto ${
+      aria-labelledby={isStopsStep ? 'choose-stops-heading' : 'seat-booking-modal-title'}
+      className={`fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-5 md:p-6 bg-[#000D21]/50 backdrop-blur-md overflow-y-auto ${
         isClosing ? 'animate-modal-backdrop-out' : 'animate-modal-backdrop-in'
       }`}
     >
@@ -309,9 +374,9 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
         aria-hidden="true"
       />
 
-      {/* Main Glassmorphic Modal Window with Smooth Scaling Transition */}
+      {/* Full-Scale Frosted Modal Window Shared Seamlessly Across Step 1 (Seats) & Step 2 (Stops) */}
       <div
-        className={`relative w-full max-w-[1360px] max-h-[92vh] rounded-[30px] border border-white/80 shadow-[0_24px_70px_rgba(11,35,65,0.16)] flex flex-col overflow-hidden text-[#000D21] select-none ${
+        className={`relative w-full max-w-[1360px] h-[100dvh] sm:h-auto sm:max-h-[92vh] rounded-none sm:rounded-[30px] border-0 sm:border sm:border-white/80 shadow-[0_24px_70px_rgba(11,35,65,0.16)] flex flex-col overflow-hidden text-[#000D21] select-none ${
           isClosing ? 'animate-modal-scale-out' : 'animate-modal-scale-in'
         }`}
         style={{
@@ -349,7 +414,7 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
           aria-hidden="true"
         />
 
-        {/* TOP HEADER: Brand + Centered Inline Stepper + Close Button */}
+        {/* UNIFIED FROSTED HEADER ACROSS STEP 1 & STEP 2 */}
         <header className="px-4 sm:px-6 py-3 flex flex-col lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center gap-2.5 border-b border-white/60 bg-white/55 backdrop-blur-md shrink-0">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
@@ -379,12 +444,12 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
 
               <span className="text-slate-300 select-none text-base sm:text-lg font-light shrink-0">|</span>
 
-              {/* Pill: Choose your seats */}
+              {/* Concise Step Pill */}
               <span
                 id="seat-booking-modal-title"
                 className="px-2.5 sm:px-3 py-0.5 sm:py-1 rounded-full bg-white/80 border border-[#EAE8E4] text-[11px] sm:text-xs font-semibold text-[#0B2341] shadow-2xs whitespace-nowrap"
               >
-                Choose your seats
+                {isStopsStep ? 'Choose your stops' : 'Choose your seats'}
               </span>
             </div>
 
@@ -392,7 +457,7 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
             <button
               type="button"
               onClick={handleClose}
-              aria-label="Close seat selection modal"
+              aria-label="Close booking modal"
               className="lg:hidden group/close relative w-9 h-9 rounded-full bg-white/80 hover:bg-rose-500 text-slate-500 hover:text-white border border-white/90 hover:border-rose-500 shadow-xs flex items-center justify-center transition-all duration-200 cursor-pointer shrink-0"
             >
               <X
@@ -404,7 +469,17 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
 
           {/* Centered State-Driven Stepper inside Modal Header */}
           <div className="flex justify-center pt-1 lg:pt-0 border-t border-[#EAE8E4]/70 lg:border-t-0">
-            <CheckoutStepper variant="inline" currentStep="seats" />
+            <CheckoutStepper
+              variant="inline"
+              currentStep={activeStep}
+              completedSteps={isStopsStep ? ['seats'] : []}
+              clickableSteps={isStopsStep ? ['seats'] : []}
+              onStepSelect={(step) => {
+                if (step === 'seats' && isStopsStep) {
+                  switchStep('seats');
+                }
+              }}
+            />
           </div>
 
           {/* Desktop Far-Right Close Button */}
@@ -412,7 +487,7 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
             <button
               type="button"
               onClick={handleClose}
-              aria-label="Close seat selection modal"
+              aria-label="Close booking modal"
               className="group/close relative w-9 h-9 rounded-full bg-white/80 hover:bg-rose-500 text-slate-500 hover:text-white border border-white/90 hover:border-rose-500 shadow-xs hover:shadow-md hover:shadow-rose-500/25 flex items-center justify-center transition-all duration-200 ease-in-out hover:scale-110 active:scale-95 cursor-pointer"
             >
               <X
@@ -423,9 +498,37 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
           </div>
         </header>
 
-        {/* 3-COLUMN CONTENT BODY */}
-        <div className="flex-1 p-5 sm:p-6 overflow-y-auto">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+        {/* STEP BODY */}
+        {isStopsStep ? (
+          <div key="step-destination" className="flex-1 min-h-0 flex flex-col animate-step-panel-in">
+            <DestinationStopsStep
+              ticket={ticket}
+              selectedSeats={selectedSeats}
+              originCity={origin}
+              destinationCity={destination}
+              journeyDateDisplay={journeyDateDisplay || 'Selected date'}
+              routeDetail={routeDetail}
+              isLoadingRoute={isLoadingRoute}
+              routeError={routeError}
+              onRetryLoadRoute={() => setReloadRouteNonce((n) => n + 1)}
+              selectedBoardingId={selectedBoardingId}
+              selectedDroppingId={selectedDroppingId}
+              onSelectBoardingId={setSelectedBoardingId}
+              onSelectDroppingId={setSelectedDroppingId}
+              onBackToSeats={() => switchStep('seats')}
+              onConfirmStops={(stops) => onConfirmBooking(ticket, selectedSeats, stops)}
+            />
+          </div>
+        ) : (
+          <div
+            ref={modalBodyRef}
+            data-modal-scroll-body="true"
+            className="flex-1 p-5 sm:p-6 overflow-y-auto"
+          >
+            <div
+              key="step-seats"
+              className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start animate-step-panel-in"
+            >
             {/* COLUMN 1: LEFT SIDE (Cohesive Integrated Composition: Howrah Bridge + Bus + Journey Details) */}
             <div className="lg:col-span-5 flex flex-col space-y-4">
               {/* Cohesive Atmospheric Bus & Howrah Bridge Visual Showcase */}
@@ -803,12 +906,12 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
                   </div>
                 </div>
 
-                {/* Continue CTA Button */}
+                {/* Continue CTA Button (Smoothly transitions in-place to Step 2 Destination) */}
                 <div className="pt-2">
                   <button
                     type="button"
                     disabled={selectedSeats.length === 0}
-                    onClick={() => onConfirmBooking(ticket, selectedSeats)}
+                    onClick={() => switchStep('destination')}
                     className={`w-full h-[52px] rounded-full font-bold text-base flex items-center justify-center gap-2 shadow-lg transition-all ${
                       selectedSeats.length > 0
                         ? 'bg-[#FC7728] hover:bg-[#E6651D] active:scale-[0.98] text-white shadow-[#FC7728]/25 hover:shadow-xl hover:shadow-[#FC7728]/30 cursor-pointer'
@@ -823,6 +926,7 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
             </div>
           </div>
         </div>
+        )}
       </div>
     </div>
   );
