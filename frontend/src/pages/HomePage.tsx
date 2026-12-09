@@ -1,6 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { fetchCatalogLocations, type CatalogLocationOption } from '../api/catalogApi';
+import {
+  resetAiChatSession,
+  sendAiChatMessage,
+  type BusRecommendation,
+  type SearchPrefill,
+} from '../api/aiApi';
+import { AiMessageContent } from '../components/ai/AiMessageContent';
 import { getTodayKolkataIso, parseJourneyDateInput } from '../features/results/journeyDate';
 import heroBg from '../assets/hero_bussathi_compact.webp';
 import exploreBus from '../assets/explore_bus.webp';
@@ -22,7 +29,12 @@ interface ChatMessage {
   id: string;
   sender: 'bot' | 'user';
   text?: string;
-  isDeal?: boolean;
+  recommendations?: BusRecommendation[];
+  informationSource?: string;
+  verificationNote?: string;
+  lastUpdated?: string;
+  searchPrefill?: SearchPrefill | null;
+  followUpSuggestions?: string[];
 }
 
 function isoToLocalDate(iso: string): Date {
@@ -114,16 +126,20 @@ export const HomePage: React.FC = () => {
   // 2. UI NAVIGATION & COPILOT DRAWER STATES
   // ─────────────────────────────────────────────────────────────
   const [copilotOpen, setCopilotOpen] = useState(false);
+  const [copilotConversationId, setCopilotConversationId] = useState(
+    () => `home-ai-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+  );
+  const [copilotSending, setCopilotSending] = useState(false);
   const [copilotChat, setCopilotChat] = useState<ChatMessage[]>([
     {
       id: 'msg-1',
       sender: 'bot',
-      text: 'নমস্কার! Welcome to BusSathi 🙏\nI am your smart Bengal transit copilot. Need assistance discovering fast routes, applying student passes, or finding buses below your budget?',
-    },
-    {
-      id: 'msg-2',
-      sender: 'bot',
-      isDeal: true,
+      text: 'Welcome to **One Go Bus AI Assistant**.\nAsk me about verified West Bengal bus schedules, government & private operator fares, boarding stops, or booking policies.',
+      followUpSuggestions: [
+        'Are there buses available from Kolkata to Digha?',
+        'How can I travel from Kolkata to Darjeeling by bus?',
+        'How can I cancel my ticket?',
+      ],
     },
   ]);
   const [copilotInput, setCopilotInput] = useState('');
@@ -341,9 +357,35 @@ export const HomePage: React.FC = () => {
   // ─────────────────────────────────────────────────────────────
   // 4. COPILOT HANDLERS
   // ─────────────────────────────────────────────────────────────
-  const handleCopilotSend = (customText?: string) => {
-    const textToSend = customText || copilotInput.trim();
-    if (!textToSend) return;
+  const handleApplyAiPrefill = (prefill: SearchPrefill) => {
+    if (prefill.from) {
+      setFromCity(prefill.from);
+      setFromSub('Suggested by AI Assistant');
+    }
+    if (prefill.to) {
+      setToCity(prefill.to);
+      setToSub('Suggested by AI Assistant');
+    }
+    if (prefill.date) {
+      const parsed = isoToLocalDate(prefill.date);
+      if (!Number.isNaN(parsed.getTime())) {
+        setSelectedDate(parsed);
+        setDisplayedYear(parsed.getFullYear());
+        setDisplayedMonth(parsed.getMonth());
+        setHasManualDate(true);
+      }
+    }
+    if (typeof prefill.maxPrice === 'number' && prefill.maxPrice > 0) {
+      setBudget(prefill.maxPrice);
+      setHasCustomBudget(true);
+    }
+    setCopilotOpen(false);
+    searchSectionRef.current?.scrollIntoView({ behavior: 'smooth' });
+  };
+
+  const handleCopilotSend = async (customText?: string) => {
+    const textToSend = (customText ?? copilotInput).trim();
+    if (!textToSend || copilotSending) return;
 
     const userMessage: ChatMessage = {
       id: `usr-${Date.now()}`,
@@ -352,20 +394,19 @@ export const HomePage: React.FC = () => {
     };
     setCopilotChat((prev) => [...prev, userMessage]);
     if (!customText) setCopilotInput('');
+    setCopilotSending(true);
 
-    setTimeout(() => {
-      const lower = textToSend.toLowerCase();
-      let botResponse = '';
-      if (lower.includes('ac') || lower.includes('non-ac')) {
-        botResponse = 'Volvo Multi-axle AC buses offer temperature control, charging ports, and pushback sleeper berths (avg fare ₹750). Non-AC express coaches run every 20-30 mins at budget fares starting from ₹180-₹220.';
-      } else if (lower.includes('student') || lower.includes('pass')) {
-        botResponse = 'Students receive up to 40% monthly concessions! Use promo code CAMPUSCOMMUTE at checkout and keep your valid college ID handy during boarding.';
-      } else if (lower.includes('luggage') || lower.includes('bag')) {
-        botResponse = 'Each passenger is allowed 1 main baggage (up to 20kg in the under-deck cargo) and 1 laptop/hand carry bag in the overhead rack for free.';
-      } else if (lower.includes('cheapest') || lower.includes('300')) {
-        botResponse = 'Top budget routes under ₹300:\n• Kolkata → Digha: from ₹220\n• Kolkata → Durgapur: from ₹180\n• Kolkata → Haldia: from ₹160\nSet your budget slider to match!';
-      } else {
-        botResponse = `Found 28 verified buses matching your query across WBSTC, SBSTC, and private luxury operators. Would you like me to prefill departure and destination on your search card?`;
+    try {
+      const response = await sendAiChatMessage({
+        message: textToSend,
+        conversationId: copilotConversationId,
+        originContext: fromCity || undefined,
+        destinationContext: toCity || undefined,
+        dateContext: formatDateIso(selectedDate),
+      });
+
+      if (response.conversationId && response.conversationId !== copilotConversationId) {
+        setCopilotConversationId(response.conversationId);
       }
 
       setCopilotChat((prev) => [
@@ -373,10 +414,32 @@ export const HomePage: React.FC = () => {
         {
           id: `bot-${Date.now()}`,
           sender: 'bot',
-          text: botResponse,
+          text: response.reply,
+          recommendations: response.recommendations,
+          informationSource: response.informationSource,
+          verificationNote: response.verificationNote,
+          lastUpdated: response.lastUpdated,
+          searchPrefill: response.searchPrefill,
+          followUpSuggestions: response.followUpSuggestions,
         },
       ]);
-    }, 400);
+    } catch (err: unknown) {
+      const message =
+        err instanceof Error
+          ? err.message
+          : 'Unable to reach One Go Bus AI backend right now. Live bus schedules cannot be verified.';
+      setCopilotChat((prev) => [
+        ...prev,
+        {
+          id: `bot-err-${Date.now()}`,
+          sender: 'bot',
+          text: message,
+          verificationNote: 'Live backend connection unavailable; no estimated fares or timings were generated.',
+        },
+      ]);
+    } finally {
+      setCopilotSending(false);
+    }
   };
 
   const handleVoiceToggle = () => {
@@ -1648,14 +1711,14 @@ export const HomePage: React.FC = () => {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-sm font-extrabold text-white tracking-tight">Sathi AI Concierge</h3>
+                  <h3 className="text-sm font-extrabold text-white tracking-tight">One Go Bus AI</h3>
                   <span className="text-[10px] font-extrabold bg-[#FF7900] text-white px-2 py-0.5 rounded-full uppercase tracking-wider">
-                    v2.4
+                    RAG Live
                   </span>
                 </div>
                 <p className="text-[11px] text-[#A7D7CE] flex items-center gap-1.5 mt-0.5">
                   <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
-                  Live Bengal Fleet Data Connected
+                  PostgreSQL Bus Catalog Connected
                 </p>
               </div>
             </div>
@@ -1688,15 +1751,23 @@ export const HomePage: React.FC = () => {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() =>
+                onClick={() => {
+                  const prevId = copilotConversationId;
+                  const nextId = `home-ai-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+                  setCopilotConversationId(nextId);
+                  void resetAiChatSession(prevId);
                   setCopilotChat([
                     {
                       id: `cleared-${Date.now()}`,
                       sender: 'bot',
-                      text: 'Chat cleared. How else can I assist your Bengal bus journey today?',
+                      text: 'Chat cleared. How can I assist with your One Go Bus journey today?',
+                      followUpSuggestions: [
+                        'Are there buses available from Kolkata to Digha?',
+                        'How can I travel from Kolkata to Darjeeling by bus?',
+                      ],
                     },
-                  ])
-                }
+                  ]);
+                }}
                 className="hover:text-[#001B3E] font-medium transition-colors hover:underline text-[11px] cursor-pointer"
               >
                 Clear Chat
@@ -1713,7 +1784,7 @@ export const HomePage: React.FC = () => {
             ref={chatStreamRef}
             className="flex-1 p-4 overflow-y-auto flex flex-col gap-3.5 bg-gradient-to-b from-[#F8FAFC] to-white"
           >
-            {copilotChat.map((msg) => {
+            {copilotChat.map((msg, idx) => {
               if (msg.sender === 'user') {
                 return (
                   <div key={msg.id} className="flex justify-end">
@@ -1724,53 +1795,38 @@ export const HomePage: React.FC = () => {
                 );
               }
 
-              if (msg.isDeal) {
-                return (
-                  <div key={msg.id} className="flex gap-2.5 items-start max-w-[96%]">
-                    <div className="w-7 h-7 rounded-lg bg-[#082E78] text-white flex items-center justify-center shrink-0 mt-0.5">
-                      <span className="material-symbols-outlined text-[16px]">recommend</span>
-                    </div>
-                    <div className="bg-gradient-to-br from-[#FFF8F2] to-white rounded-2xl rounded-tl-xs p-3.5 shadow-xs border border-[#FED7AA] text-xs leading-relaxed">
-                      <div className="flex items-center justify-between gap-2 mb-1.5">
-                        <span className="font-extrabold text-[#7C2D12] flex items-center gap-1">
-                          <span className="material-symbols-outlined text-[16px] text-[#FF7900]">trending_up</span>
-                          Trending Deal Right Now
-                        </span>
-                        <span className="bg-[#FF7900] text-white text-[10px] font-bold px-1.5 py-0.5 rounded">
-                          Overnight
-                        </span>
-                      </div>
-                      <p className="font-bold text-sm text-[#001B3E]">Kolkata → Siliguri (AC Sleeper)</p>
-                      <p className="text-[#64748B] mt-0.5 text-[11px]">Departs 8:00 PM • Babughat • 94% on-time</p>
-                      <div className="mt-2.5 pt-2 border-t border-[#FED7AA]/60 flex items-center justify-between">
-                        <span className="text-lg text-[#082E78] font-black">₹750</span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            handleSetQuickRoute('Kolkata', 'Esplanade / Babughat', 'Siliguri', 'Tenzing Norgay Bus Terminus');
-                            setCopilotOpen(false);
-                          }}
-                          className="px-3 py-1.5 rounded-lg bg-[#FF7900] hover:bg-[#E06A00] text-white font-bold text-xs flex items-center gap-1 shadow-xs transition-colors cursor-pointer"
-                        >
-                          Quick Apply <span className="material-symbols-outlined text-[14px]">arrow_forward</span>
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              }
-
               return (
-                <div key={msg.id} className="flex gap-2.5 items-start max-w-[92%]">
+                <div key={msg.id} className="flex gap-2.5 items-start max-w-[96%]">
                   <div className="w-7 h-7 rounded-lg bg-[#082E78] text-white flex items-center justify-center shrink-0 mt-0.5">
                     <span className="material-symbols-outlined text-[16px]">smart_toy</span>
                   </div>
-                  <div className="bg-white rounded-2xl rounded-tl-xs p-3.5 shadow-xs border border-[#DCE8F7] text-xs text-[#001B3E] leading-relaxed whitespace-pre-line">
-                    {msg.text}
+                  <div className="bg-white rounded-2xl rounded-tl-xs p-3.5 shadow-xs border border-[#DCE8F7] text-xs text-[#001B3E] leading-relaxed flex-1">
+                    <AiMessageContent
+                      text={msg.text || ''}
+                      recommendations={msg.recommendations}
+                      informationSource={msg.informationSource}
+                      verificationNote={msg.verificationNote}
+                      lastUpdated={msg.lastUpdated}
+                      searchPrefill={msg.searchPrefill}
+                      followUpSuggestions={idx === copilotChat.length - 1 ? msg.followUpSuggestions : []}
+                      compact
+                      onSelectSuggestion={(q) => void handleCopilotSend(q)}
+                      onApplyPrefill={handleApplyAiPrefill}
+                    />
                   </div>
                 </div>
               );
             })}
+            {copilotSending && (
+              <div className="flex gap-2.5 items-start max-w-[92%]">
+                <div className="w-7 h-7 rounded-lg bg-[#082E78] text-white flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="material-symbols-outlined text-[16px]">smart_toy</span>
+                </div>
+                <div className="bg-white rounded-2xl rounded-tl-xs px-3.5 py-2.5 shadow-xs border border-[#DCE8F7] text-xs text-[#64748B]">
+                  Checking live One Go Bus schedules...
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Suggested Prompts */}
@@ -1779,31 +1835,31 @@ export const HomePage: React.FC = () => {
             <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
               <button
                 type="button"
-                onClick={() => handleCopilotSend('Compare AC vs Non-AC routes')}
+                onClick={() => void handleCopilotSend('Compare government and private buses from Kolkata to Digha')}
                 className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#EAF3FF] hover:bg-[#2058C5] hover:text-white text-[#2058C5] transition-colors whitespace-nowrap shrink-0 border border-[#D0E4FF] cursor-pointer"
               >
-                Compare AC vs Non-AC
+                Govt vs Private
               </button>
               <button
                 type="button"
-                onClick={() => handleCopilotSend('How do I apply for the 40% student pass?')}
+                onClick={() => void handleCopilotSend('How can I travel from Kolkata to Darjeeling by bus?')}
                 className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#FFF0DF] hover:bg-[#FF7900] hover:text-white text-[#FF7900] transition-colors whitespace-nowrap shrink-0 border border-[#FFE1BF] cursor-pointer"
               >
-                40% student pass
+                Kolkata → Darjeeling
               </button>
               <button
                 type="button"
-                onClick={() => handleCopilotSend('What is the luggage allowance policy?')}
+                onClick={() => void handleCopilotSend('How can I cancel my ticket?')}
                 className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#E3F8F5] hover:bg-[#00A896] hover:text-white text-[#00A896] transition-colors whitespace-nowrap shrink-0 border border-[#C2EFE9] cursor-pointer"
               >
-                Luggage policy
+                Cancel &amp; refund
               </button>
               <button
                 type="button"
-                onClick={() => handleCopilotSend('Find cheapest buses under ₹300')}
+                onClick={() => void handleCopilotSend('What is the cheapest bus from Kolkata to Digha?')}
                 className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-[#F0EAFF] hover:bg-[#7C3AED] hover:text-white text-[#7C3AED] transition-colors whitespace-nowrap shrink-0 border border-[#E0D0FF] cursor-pointer"
               >
-                Cheapest &lt; ₹300
+                Cheapest Digha
               </button>
             </div>
           </div>
@@ -1829,9 +1885,11 @@ export const HomePage: React.FC = () => {
               <input
                 type="text"
                 autoComplete="off"
+                aria-label="Ask One Go Bus AI Assistant"
                 value={copilotInput}
                 onChange={(e) => setCopilotInput(e.target.value)}
-                placeholder={isVoiceActive ? 'Listening for your voice... (say route or query)' : 'Ask Sathi (e.g. buses to Digha this evening)...'}
+                disabled={copilotSending}
+                placeholder={isVoiceActive ? 'Listening for your voice...' : ''}
                 className="flex-1 bg-transparent border-0 outline-hidden text-xs text-[#001B3E] placeholder-[#64748B] py-1.5"
               />
               <button
@@ -1843,9 +1901,9 @@ export const HomePage: React.FC = () => {
               </button>
             </form>
             <div className="flex items-center justify-between text-[10px] text-[#64748B] px-1 mt-1.5">
-              <span>Instant response • AI transit model</span>
+              <span>Grounded in PostgreSQL Catalog &amp; RAG</span>
               <span className="flex items-center gap-1 text-[#059669] font-medium">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" /> Sathi Active
+                <span className="w-1.5 h-1.5 rounded-full bg-[#10B981]" /> One Go Bus AI
               </span>
             </div>
           </div>
