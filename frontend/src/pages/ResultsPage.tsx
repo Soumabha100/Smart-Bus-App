@@ -21,6 +21,7 @@ import {
   SeatSelectionModal,
   type SelectedSeatInfo,
 } from '../features/results/SeatSelectionModal';
+import type { StopPointOption } from '../features/results/StopPointDropdown';
 import { TicketCard, TicketCardSkeleton } from '../features/results/TicketCard';
 import { saveBookingDraft, type BookingDraft } from '../features/booking/bookingDraft';
 import {
@@ -65,6 +66,10 @@ interface SearchLocationState {
   mood?: string;
   reopenTicket?: BusTicket;
   reopenSeatIds?: string[];
+  reopenSelectedSeats?: SelectedSeatInfo[];
+  reopenStep?: 'seats' | 'destination';
+  reopenBoardingStopId?: string;
+  reopenDroppingStopId?: string;
 }
 
 function mapHomeTimeToSlots(timeStr?: string | null): DepartureSlotId[] {
@@ -181,13 +186,28 @@ export const ResultsPage: FC = () => {
   } | null>(null);
   const latestRequestSeqRef = useRef(0);
 
-  // Booking & modal states (reset on journey change; restores cleanly when navigating Back to seats)
+  // Booking & modal state (Unified Modal handles Step 1: Seats -> Step 2: Boarding & Dropping)
   const [selectedBusForModal, setSelectedBusForModal] = useState<BusTicket | null>(
     () => locState.reopenTicket ?? null
   );
-  const [editingSeatIds, setEditingSeatIds] = useState<string[]>(
-    () => locState.reopenSeatIds ?? []
+  const [modalInitialStep, setModalInitialStep] = useState<'seats' | 'destination'>(() =>
+    locState.reopenStep === 'destination' && locState.reopenSelectedSeats?.length
+      ? 'destination'
+      : 'seats'
   );
+  const [editingSeatIds, setEditingSeatIds] = useState<string[]>(() => {
+    if (locState.reopenSelectedSeats?.length) {
+      return locState.reopenSelectedSeats.map((s) => s.id);
+    }
+    return locState.reopenSeatIds ?? [];
+  });
+  const [reopenStopSelection, setReopenStopSelection] = useState<{
+    boardingStopId?: string;
+    droppingStopId?: string;
+  }>(() => ({
+    boardingStopId: locState.reopenBoardingStopId,
+    droppingStopId: locState.reopenDroppingStopId,
+  }));
   const [activeHoldDemoData, setActiveHoldDemoData] = useState<{
     ticket: BusTicket;
     seatId: string;
@@ -310,10 +330,12 @@ export const ResultsPage: FC = () => {
     }));
   }, []);
 
-  // Clear stale seat selections when route or journey date changes
+  // Clear stale seat & stop selections when route or journey date changes
   const clearStaleSeatState = useCallback(() => {
     setSelectedBusForModal(null);
+    setModalInitialStep('seats');
     setEditingSeatIds([]);
+    setReopenStopSelection({});
     setActiveHoldDemoData(null);
     setActiveDemoHoldStatus(null);
   }, []);
@@ -483,7 +505,7 @@ export const ResultsPage: FC = () => {
     return () => window.removeEventListener('keydown', handleKey);
   }, [mobileFiltersOpen]);
 
-  // Preload PassengerDetailsPage chunk as soon as SeatSelectionModal opens for instant transition
+  // Preload PassengerDetailsPage as soon as booking modal opens
   useEffect(() => {
     if (selectedBusForModal) {
       void import('./PassengerDetailsPage');
@@ -493,17 +515,38 @@ export const ResultsPage: FC = () => {
   const activeFilterCount = countActiveFilters(filters, priceBounds.max);
 
   const handleOpenSeatModal = useCallback((ticket: BusTicket) => {
+    setModalInitialStep('seats');
     setEditingSeatIds([]);
+    setReopenStopSelection({});
     setSelectedBusForModal(ticket);
   }, []);
 
-  const handleConfirmSeatBooking = useCallback(
-    (ticket: BusTicket, selectedSeats: SelectedSeatInfo[]) => {
+  // Step 2 (Destination) -> Step 3 (Passenger Details)
+  const handleConfirmBookingWithStops = useCallback(
+    (
+      ticket: BusTicket,
+      selectedSeats: SelectedSeatInfo[],
+      stops?: { boarding: StopPointOption; dropping: StopPointOption }
+    ) => {
+      const updatedTicket: BusTicket = stops
+        ? {
+            ...ticket,
+            originStation: stops.boarding.stopName,
+            originDetails: `${stops.boarding.locality}, ${stops.boarding.district}`,
+            boardingPoint: stops.boarding.stopName,
+            destinationStation: stops.dropping.stopName,
+            destinationDetails: `${stops.dropping.locality}, ${stops.dropping.district}`,
+            droppingPoint: stops.dropping.stopName,
+          }
+        : ticket;
+
       const draft: BookingDraft = {
-        ticket,
+        ticket: updatedTicket,
         selectedSeats,
         origin,
         destination,
+        boardingStopId: stops?.boarding.stopId,
+        droppingStopId: stops?.dropping.stopId,
         dateIso: selectedDateIso,
         journeyDateDisplay: formatDateCompact(selectedDateIso),
         createdAt: Date.now(),
@@ -885,18 +928,21 @@ export const ResultsPage: FC = () => {
         </div>
       )}
 
-      {/* SEAT SELECTION MODAL */}
+      {/* UNIFIED STEP 1 (SEATS) & STEP 2 (DESTINATION) BOOKING MODAL */}
       {selectedBusForModal && (
         <SeatSelectionModal
-          key={`${selectedBusForModal.id}::${editingSeatIds.join(',')}`}
+          key={`${selectedBusForModal.id}::${modalInitialStep}::${editingSeatIds.join(',')}`}
           isOpen={!!selectedBusForModal}
           ticket={selectedBusForModal}
           origin={origin}
           destination={destination}
           journeyDateDisplay={formatDateCompact(selectedDateIso)}
+          initialStep={modalInitialStep}
           initialSelectedSeatIds={editingSeatIds}
+          initialBoardingStopId={reopenStopSelection.boardingStopId}
+          initialDroppingStopId={reopenStopSelection.droppingStopId}
           onClose={() => setSelectedBusForModal(null)}
-          onConfirmBooking={handleConfirmSeatBooking}
+          onConfirmBooking={handleConfirmBookingWithStops}
         />
       )}
 
