@@ -4,9 +4,11 @@ import com.smartbus.catalog.dto.BusTripResultDto;
 import com.smartbus.catalog.dto.TripFareCalendarItemDto;
 import com.smartbus.catalog.dto.TripSearchResponse;
 import com.smartbus.catalog.entity.BusRoute;
+import com.smartbus.catalog.entity.BusRouteStop;
 import com.smartbus.catalog.entity.BusService;
 import com.smartbus.catalog.repository.BusCityRepository;
 import com.smartbus.catalog.repository.BusRouteRepository;
+import com.smartbus.catalog.repository.BusRouteStopRepository;
 import com.smartbus.catalog.repository.BusStopRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -14,9 +16,12 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 
 @Service
@@ -28,15 +33,18 @@ public class TripSearchService {
     private final BusCityRepository cityRepository;
     private final BusStopRepository stopRepository;
     private final BusRouteRepository routeRepository;
+    private final BusRouteStopRepository routeStopRepository;
 
     public TripSearchService(
         BusCityRepository cityRepository,
         BusStopRepository stopRepository,
-        BusRouteRepository routeRepository
+        BusRouteRepository routeRepository,
+        BusRouteStopRepository routeStopRepository
     ) {
         this.cityRepository = cityRepository;
         this.stopRepository = stopRepository;
         this.routeRepository = routeRepository;
+        this.routeStopRepository = routeStopRepository;
     }
 
     public TripSearchResponse searchTrips(String origin, String destination, String dateIso) {
@@ -52,9 +60,28 @@ public class TripSearchService {
         }
 
         List<BusRoute> matchedRoutes = routeRepository.findTripsByStopSets(originIds, destIds);
+        List<String> circularRouteIds = matchedRoutes.stream()
+            .filter(r -> r.getService() != null && "CIRCULAR".equalsIgnoreCase(r.getDirection()))
+            .map(BusRoute::getRouteId)
+            .toList();
+        Map<String, List<BusRouteStop>> circularStopsByRoute = new HashMap<>();
+        if (!circularRouteIds.isEmpty()) {
+            for (BusRouteStop visit : routeStopRepository.findDetailedByRouteIds(circularRouteIds)) {
+                circularStopsByRoute
+                    .computeIfAbsent(visit.getRoute().getRouteId(), k -> new ArrayList<>())
+                    .add(visit);
+            }
+        }
+
         List<BusTripResultDto> buses = matchedRoutes.stream()
             .filter(r -> r.getService() != null)
-            .map(r -> toTripDto(r, safeDate, originIds, destIds))
+            .map(r -> toTripDto(
+                r,
+                safeDate,
+                originIds,
+                destIds,
+                circularStopsByRoute.getOrDefault(r.getRouteId(), List.of())
+            ))
             .toList();
 
         int minPrice = buses.stream().mapToInt(BusTripResultDto::fareInr).min().orElse(0);
@@ -123,12 +150,39 @@ public class TripSearchService {
         BusRoute route,
         String dateIso,
         Set<String> originIds,
-        Set<String> destIds
+        Set<String> destIds,
+        List<BusRouteStop> orderedStops
     ) {
         BusService svc = route.getService();
         var op = svc.getOperator();
-        var originStop = route.getOriginStop();
-        var destStop = route.getDestinationStop();
+        var rawOriginStop = route.getOriginStop();
+        var rawDestStop = route.getDestinationStop();
+
+        boolean isCircular = "CIRCULAR".equalsIgnoreCase(route.getDirection());
+        boolean forwardEndpointMatch = originIds.contains(rawOriginStop.getStopId())
+            && destIds.contains(rawDestStop.getStopId());
+        boolean reverseEndpointMatch = isCircular
+            && originIds.contains(rawDestStop.getStopId())
+            && destIds.contains(rawOriginStop.getStopId());
+
+        boolean matchedReverse = false;
+        if (isCircular && !forwardEndpointMatch) {
+            if (reverseEndpointMatch) {
+                matchedReverse = true;
+            } else if (!orderedStops.isEmpty()) {
+                boolean hasForwardSeq = hasOrderedMatch(orderedStops, originIds, destIds, false);
+                if (!hasForwardSeq) {
+                    matchedReverse = hasOrderedMatch(orderedStops, originIds, destIds, true);
+                }
+            }
+        }
+
+        var originStop = matchedReverse ? rawDestStop : rawOriginStop;
+        var destStop = matchedReverse ? rawOriginStop : rawDestStop;
+        String viaSummary = matchedReverse ? reverseViaSummary(route.getViaSummary()) : route.getViaSummary();
+        String dtoDirection = isCircular
+            ? (matchedReverse ? "CIRCULAR_REVERSE" : "CIRCULAR")
+            : route.getDirection();
 
         LocalTime dep = svc.getFirstDeparture();
         int durMinutes = svc.getTypicalDurationMinutes();
@@ -137,13 +191,12 @@ public class TripSearchService {
         int dayOffset = (startMinutes + durMinutes) / 1440;
 
         int baseFare = svc.getMinFareInr();
-        boolean directMatch = originIds.contains(originStop.getStopId())
-            && destIds.contains(destStop.getStopId());
+        boolean directMatch = matchedReverse ? reverseEndpointMatch : forwardEndpointMatch;
 
         return new BusTripResultDto(
             route.getRouteId(),
             route.getPublicRouteNumber(),
-            route.getDirection(),
+            dtoDirection,
             route.getServiceCategory(),
             op.getOperatorId(),
             op.getOperatorName(),
@@ -160,7 +213,7 @@ public class TripSearchService {
             destStop.getStopName(),
             destStop.getLocality(),
             destStop.getDistrict(),
-            route.getViaSummary(),
+            viaSummary,
             dep,
             arr,
             dayOffset,
@@ -172,6 +225,36 @@ public class TripSearchService {
             svc.getVerificationStatus(),
             !directMatch
         );
+    }
+
+    private boolean hasOrderedMatch(
+        List<BusRouteStop> orderedStops,
+        Set<String> originIds,
+        Set<String> destIds,
+        boolean reverse
+    ) {
+        for (int i = 0; i < orderedStops.size(); i++) {
+            BusRouteStop s1 = orderedStops.get(i);
+            if (!originIds.contains(s1.getStop().getStopId())) continue;
+            if (!reverse && !s1.isPickupAllowed()) continue;
+            for (int j = 0; j < orderedStops.size(); j++) {
+                if (reverse ? j >= i : j <= i) continue;
+                BusRouteStop s2 = orderedStops.get(j);
+                if (!destIds.contains(s2.getStop().getStopId())) continue;
+                if (!reverse && !s2.isDropoffAllowed()) continue;
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String reverseViaSummary(String viaSummary) {
+        if (viaSummary == null || viaSummary.isBlank()) return viaSummary;
+        String[] parts = viaSummary.split("\\s+-\\s+");
+        if (parts.length <= 1) return viaSummary;
+        List<String> list = new ArrayList<>(List.of(parts));
+        Collections.reverse(list);
+        return String.join(" - ", list);
     }
 
     private int computeAvailableSeats(String routeId, String dateIso) {

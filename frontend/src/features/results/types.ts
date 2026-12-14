@@ -10,6 +10,8 @@ export interface BusTicket {
   id: string;
   routeId?: string;
   routeNumber?: string;
+  isReverseDirection?: boolean;
+  isCircularRoute?: boolean;
   routeKey: string;
   operatorId: OperatorId;
   operator: string;

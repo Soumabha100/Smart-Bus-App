@@ -206,7 +206,7 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
       setRouteError(null);
     });
 
-    fetchCatalogRouteDetail(ticket.routeId, controller.signal)
+    fetchCatalogRouteDetail(ticket.routeId, controller.signal, Boolean(ticket.isReverseDirection))
       .then((res) => {
         if (!controller.signal.aborted) {
           setRouteDetail(res);
@@ -226,7 +226,7 @@ export const SeatSelectionModal: FC<SeatSelectionModalProps> = ({
       });
 
     return () => controller.abort();
-  }, [isOpen, ticket.routeId, reloadRouteNonce]);
+  }, [isOpen, ticket.routeId, ticket.isReverseDirection, reloadRouteNonce]);
 
   const switchStep = useCallback((nextStep: 'seats' | 'destination') => {
     setActiveStep(nextStep);

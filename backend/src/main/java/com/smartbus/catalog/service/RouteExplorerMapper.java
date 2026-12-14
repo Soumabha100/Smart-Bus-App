@@ -127,7 +127,9 @@ public class RouteExplorerMapper {
             route.getRouteId(),
             route.getPublicRouteNumber(),
             route.getDirection(),
-            resolveDirectionLabel(dest),
+            "CIRCULAR".equalsIgnoreCase(route.getDirection())
+                ? "Both ways (Circular)"
+                : resolveDirectionLabel(dest),
             route.getServiceCategory(),
             op != null ? op.getOperatorId() : null,
             op != null ? op.getOperatorName() : "Directory Service",

@@ -28,6 +28,11 @@
 	</scm>
 	<properties>
 		<java.version>25</java.version>
+		<admin.java.exclude>com/smartbus/admin/**</admin.java.exclude>
+		<admin.resource.exclude>admin-static/**</admin.resource.exclude>
+		<admin.migration.exclude>db/admin-migration/**</admin.migration.exclude>
+		<admin.yml.exclude>application-local-admin*.yml</admin.yml.exclude>
+		<app.mainClass>com.smartbus.SmartBusBackendApplication</app.mainClass>
 	</properties>
 	<dependencies>
 		<dependency>
@@ -126,12 +131,62 @@
 	</dependencies>
 
 	<build>
+		<resources>
+			<resource>
+				<directory>src/main/resources</directory>
+				<excludes>
+					<exclude>${admin.resource.exclude}</exclude>
+					<exclude>${admin.migration.exclude}</exclude>
+					<exclude>${admin.yml.exclude}</exclude>
+				</excludes>
+			</resource>
+		</resources>
 		<plugins>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<configuration>
+					<excludes>
+						<exclude>${admin.java.exclude}</exclude>
+					</excludes>
+					<testExcludes>
+						<exclude>${admin.java.exclude}</exclude>
+					</testExcludes>
+				</configuration>
+			</plugin>
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-surefire-plugin</artifactId>
+				<configuration>
+					<excludes>
+						<exclude>${admin.java.exclude}</exclude>
+					</excludes>
+				</configuration>
+			</plugin>
 			<plugin>
 				<groupId>org.springframework.boot</groupId>
 				<artifactId>spring-boot-maven-plugin</artifactId>
+				<configuration>
+					<mainClass>${app.mainClass}</mainClass>
+				</configuration>
 			</plugin>
 		</plugins>
 	</build>
+
+	<profiles>
+		<profile>
+			<id>local-admin</id>
+			<build>
+				<directory>${project.basedir}/target-admin</directory>
+			</build>
+			<properties>
+				<admin.java.exclude>__none__/**</admin.java.exclude>
+				<admin.resource.exclude>__none__/**</admin.resource.exclude>
+				<admin.migration.exclude>__none__/**</admin.migration.exclude>
+				<admin.yml.exclude>__none__</admin.yml.exclude>
+				<app.mainClass>com.smartbus.admin.LocalAdminApplication</app.mainClass>
+			</properties>
+		</profile>
+	</profiles>
 
 </project>

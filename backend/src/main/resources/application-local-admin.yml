@@ -1,0 +1,58 @@
+server:
+  address: ${ADMIN_SERVER_ADDRESS:127.0.0.1}
+  port: ${ADMIN_SERVER_PORT:8443}
+  ssl:
+    enabled: ${ADMIN_SSL_ENABLED:false}
+    key-store: ${ADMIN_SSL_KEYSTORE_PATH:}
+    key-store-password: ${ADMIN_SSL_KEYSTORE_PASSWORD:}
+    key-store-type: PKCS12
+
+spring:
+  application:
+    name: onego-bus-local-admin
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: ${ADMIN_DB_URL:jdbc:postgresql://${ADMIN_DB_ALLOWED_HOST:127.0.0.1}:${ADMIN_DB_PORT:5439}/${ADMIN_DB_ALLOWED_NAME:smartbus_dev}?sslmode=${ADMIN_DB_SSL_MODE:disable}}
+    username: ${ADMIN_DB_RUNTIME_USERNAME:${DB_USERNAME:postgres}}
+    password: ${ADMIN_DB_RUNTIME_PASSWORD:${DB_PASSWORD:}}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      connection-timeout: 15000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    show-sql: false
+  flyway:
+    # Managed automatically by LocalAdminAutoBootstrap / CLI so public migrations stay untouched.
+    enabled: false
+
+management:
+  endpoints:
+    enabled-by-default: false
+    web:
+      exposure:
+        exclude: "*"
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+admin:
+  local:
+    enabled: ${ADMIN_LOCAL_ENABLED:false}
+    installation-id: ${ADMIN_INSTALLATION_ID:local-dev-default}
+    jwt-secret: ${ADMIN_JWT_SECRET:}
+    token-expiration-seconds: ${ADMIN_TOKEN_EXPIRATION_SECONDS:3600}
+    reauth-ttl-seconds: ${ADMIN_REAUTH_TTL_SECONDS:300}
+    db:
+      target-mode: ${ADMIN_DB_TARGET_MODE:LOCAL_DISPOSABLE}
+      allowed-host: ${ADMIN_DB_ALLOWED_HOST:127.0.0.1}
+      allowed-name: ${ADMIN_DB_ALLOWED_NAME:smartbus_dev}
+      display-label: ${ADMIN_DB_DISPLAY_LABEL:}

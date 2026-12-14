@@ -2,7 +2,7 @@
 
 > **Repository:** West Bengal AI Smart Bus Booking Platform (One Go Bus)  
 > **Active Branch:** `feature/onego-theme-auth-ui`  
-> **Last Updated:** December 2026 (Phase 49)
+> **Last Updated:** December 2026 (Phases 52–58)
 
 ---
 
@@ -138,5 +138,39 @@ The website footer has been completely redesigned to match the pixel-accurate re
 ---
 
 ## 7. Verification & Quality Gates
-- **Build Verification:** `npm --prefix frontend run build` (`tsc -b && vite build`) compiles cleanly with `0` errors across all output chunks (`2284` modules, built in `316ms`), paired with `cd backend && ./mvnw test` (`28` run, `0` failures, `1` skipped).
-- **Targeted Lint Verification:** `eslint` passes with `0` errors and `0` warnings across all touched checkout, stop dropdown, and results modules (`CheckoutStepper.tsx`, `bookingDraft.ts`, `StopPointDropdown.tsx`, `DestinationStopsStep.tsx`, `SeatSelectionModal.tsx`, `ResultsPage.tsx`, `PassengerDetailsPage.tsx`). *(Full-repo lint separately flags pre-existing errors in untouched `authApi.ts` and `ToastContext.tsx`.)*
+- **Frontend Build & TypeScript (`cd frontend && npm run build && npm run build:admin`):** Compiles cleanly with `0` TypeScript or bundler errors across both public (`dist/`, `2291` modules) and isolated admin (`backend/src/main/resources/admin-static/`, `2721` modules, including lazy-loaded `StopLocationPreview` chunk) production bundles.
+- **Isolated Admin Lint (`npx eslint src/admin`):** Passes with `0` errors and `0` warnings across all redesigned admin pages, modals, tables, hooks, and integrity resolvers. *(Full-repo lint separately flags pre-existing errors in untouched public `authApi.ts` and `ToastContext.tsx`.)*
+- **Backend Default-Profile Suite (`cd backend && ./mvnw -o ... clean test`):** `68` run, `0` failures, `0` errors, `1` skipped (`SmartBusBackendApplicationTests`), passing all unit and `@WebMvcTest` suites (`JwtTokenProviderTest`, `AuthControllerTest`, `BusCatalogControllerTest`, `PublicAdminExclusionTest`, `SystemStatusControllerTest`, `UserProfileControllerTest`, `AiAssistantControllerTest`, `ChatHistoryServiceTest`, `AiAssistantServiceTest`, `AiConversationControllerTest`).
+- **Backend Admin Test Suite (`cd backend && ./mvnw -o -Plocal-admin ... test -Dtest=AdminStopCityMappingTest,AdminDataChecksResolutionTest`):** `13` run, `0` failures, `0` errors, `0` skipped (`AdminDataChecksResolutionTest`: `6` passed; `AdminStopCityMappingTest`: `7` passed), complemented by live read-only Neon PostgreSQL verification of all 9 checks (`checks=9`, `passed=3`, `needsReview=5`, `notApplicable=1`), paginated findings, and `getFindingDetail(...)`.
+
+---
+
+## 8. One Go Bus Local Admin Console (v1.0.1 — Phases 50–51)
+- **Strict Local Isolation (`http://127.0.0.1:8443/admin`, optional HTTPS):** Dedicated opt-in entrypoint (`com.smartbus.admin.LocalAdminApplication`) built strictly via Maven profile `-Plocal-admin` (isolated `backend/target-admin/`) + Spring profile `local-admin` + `ADMIN_LOCAL_ENABLED=true`, launched in one command via `./start-admin.sh` (`.\start-admin.ps1` on Windows) from gitignored `.env.admin.local`. Excluded completely from public JAR/Docker artifacts, public Vite bundle (`frontend/dist/`), and public ingress (`PublicAdminBlockFilter` & Vite dev middleware return `404`).
+- **Auth & DB Boundary:** Dedicated `admin_ops` schema (`V100`–`V102`) auto-bootstrapped cleanly at local startup alongside configured `.env.admin.local` `OWNER`/`EDITOR` credentials (`soumabha`, `tamalika`), optional least-privilege `smartbus_admin_runtime` separation, HMAC-SHA256 `onego_admin_local` (`__Host-onego_admin` over HTTPS) `HttpOnly` cookie (`1 hr`, `SameSite=Strict`), SPA CSRF protection, bounded recent-password `X-Admin-Reauth` tokens, `If-Match` revision locking (`409` Conflict modal) — documented in [`docs/ADMIN_PANEL.md`](ADMIN_PANEL.md).
+- **Capabilities:** Light-mode One Go Bus workspace with Overview, Bus Services & 5-step transactional **Add Bus** composer, Operators, Directional Routes & drag/keyboard stop sequence editor, Stops with coordinate bounds & duplicate warnings, Canonical Cities & Stop-City links, Neon-like **Table Explorer** (`Rows`, `Columns`, `Relationships` with bidirectional FK links), **Data Checks** & Manual Resolution engine, typed **Custom Fields**, Owner-only **Schema Changes** Flyway draft/verify designer, and immutable **Activity** audit log.
+
+---
+
+## 9. One Go Bus Admin Stitch Redesign & Data Integrity Engine (Phases 52–58)
+
+### 9.1 Shared Admin Motion & Accessible Portal Foundations
+- **Motion System ([`adminMotionConfig.ts`](../frontend/src/admin/components/adminMotionConfig.ts), [`AdminMotionPrimitives.tsx`](../frontend/src/admin/components/AdminMotionPrimitives.tsx), [`integrityMotion.ts`](../frontend/src/admin/components/checks/integrityMotion.ts)):** Unified Framer Motion variants (`ADMIN_EASE = [0.22, 1, 0.36, 1]`, `ADMIN_STANDARD_EASE`, `ADMIN_EXIT_EASE`, `ADMIN_DRAWER_SPRING` with `stiffness: 320, damping: 32, mass: 0.8`, `ADMIN_TAP_SCALE = 0.98`, `AnimatedCounter`, and `MotionConfig reducedMotion="user"`).
+- **Accessibility & Clipboard Helpers (`modalFocus.ts`, `copyToClipboard.ts`):** All React Portal modals enforce focus initialization, `Tab`/`Shift+Tab` focus trapping, `Escape`-to-close with unsaved-changes warnings, opener focus restoration, and inline copy-ID feedback.
+
+### 9.2 Admin Overview & Workspace Shell (Phase 52)
+- **Collapsible Sidebar & Topbar (`AdminShell.tsx`, `AdminBrandLogo.tsx`):** Persistent collapsible sidebar navigation with Framer Motion `layoutId` active indicators, mobile drawer, administrator profile menu, environment indicator, and quick actions.
+- **Catalog Overview (`AdminOverviewPage.tsx`, `AiCatalogIngestionPanel.tsx`, `CsvBulkBusImporter.tsx`):** Live KPI summary cards, catalog completeness and database health checks, AI-assisted catalog ingestion workspace, and drag-and-drop CSV bulk bus importer backed by `/api/v1/admin/overview` and `/api/v1/admin/checks`.
+
+### 9.3 Catalog Management Page & Modal Redesigns (Phases 53–57)
+- **Bus Services (`/admin/services` — Phase 53):** `BusServicesListPage.tsx` with sticky headers, right-aligned INR fares, numbered server-side pagination (`10/25/50/100`), View/Edit/Duplicate/Delete actions, and right-to-left spring-animated read-only `ServiceInspectorDrawer.tsx` organized into two-column detail tables and ordered stop timelines.
+- **Operators (`/admin/operators` — Phase 54):** `OperatorsPage.tsx` replacing legacy split-screen editing with centered React Portal `OperatorFormModal.tsx` (operator details + dependent services table) and `OperatorDeleteModal.tsx`, numbered pagination (`10` default), copyable IDs, and labelled Edit/Delete actions.
+- **Directional Routes (`/admin/routes` — Phase 55):** `RoutesPage.tsx` with `RouteDirectionBadge.tsx` (`RouteCorridorText`), `RouteCreateModal.tsx`, dual-tab `RouteEditorModal.tsx` (`Route Details` + interactive drag/keyboard `Stop Sequence` timeline preserving circular/repeated stop visits and endpoints), and `RouteDeleteModal.tsx`.
+- **Stops & Terminals (`/admin/stops` — Phase 56):** `StopsPage.tsx` with centered `StopFormModal.tsx` (dual tabs: `Stop Details & Location` with lazy-loaded `StopLocationPreview.tsx` + `Cities & Linked Routes`) and dependency-aware `StopDeleteModal.tsx`.
+- **Cities & Stop Mappings + DB Integrity Fix (`/admin/cities` — Phase 57):** `CitiesPage.tsx` with `CityFormModal.tsx` (interactive linked stop count triggers opening the `Stop Mappings` tab, duplicate blocking, geographical mismatch confirmation warnings) and `CityDeleteModal.tsx`, backed by Flyway [`V10__fix_china_mandir_mapping_and_city_uniqueness.sql`](../backend/src/main/resources/db/migration/V10__fix_china_mandir_mapping_and_city_uniqueness.sql) removing the erroneous `KTRS_04c2373cc4e50b95ae` (China Mandir, Kasba) -> `CITY_ASANSOL` mapping, preserving `CITY_KOLKATA`, and enforcing `uq_bus_cities_name_district_norm`.
+
+### 9.4 Data Integrity & Manual Resolution Engine (`/admin/checks` — Phase 58)
+- **78,221 Duplicate-Stop Bug Investigation & Fix (`AdminDataChecksService.java`):** Diagnosed that `396` un-geocoded stops sharing Kolkata's fallback placeholder centroid `(22.572600, 88.363900)` produced `C(396, 2) = 78,210` false proximity pairs. Replaced approximate bounding-box filtering with canonical pair comparison (`a.stop_id < b.stop_id`), exact spherical Haversine distance (`<= 110.0m`), and placeholder centroid exclusion — reducing candidates from `78,221` to **11 genuine pairs** while surfacing the `396` placeholder-centroid stops under `out-of-bounds-coordinates`.
+- **Persistence & Audit Schema (`V102__create_integrity_resolution_state.sql`):** Added `admin_ops.integrity_exceptions` (verified exceptions, distinct-pair approvals, under-review decisions, and JSONB `evidence_snapshot` drift tracking) and `admin_ops.integrity_resolution_history` (correlation IDs, actor identity, action types, before/after JSONB snapshots, reasons, and verification outcomes).
+- **Backend API & Transactional Resolution (`AdminIntegrityDtos.java`, `AdminIntegrityResolutionService.java`, `AdminDataChecksController.java`):** Added `/history`, `/{checkId}/findings` (server-side pagination `10/25/50/100`), `/{checkId}/finding`, `/decision`, `/resolve` (`TransactionTemplate` + `RevisionService` optimistic locking + `AdminAuditService`), and read-only `/revalidate`.
+- **Frontend Workspace (`DataChecksPage.tsx` & `frontend/src/admin/components/checks/`):** Modular components (`IntegritySummaryCards`, `IntegrityFilterBar` with 260ms debounced search and `AbortSignal`, expandable `IntegrityCheckGroup`, paginated `FindingsTable`, 3-step `ResolutionModal` + `ResolutionStepper` + `ChangePreview`, audited `ResolutionHistory`, and all 9 domain resolvers under `resolvers/*.tsx`) supporting post-save live verification (`RESOLVED`, `STILL_NEEDS_REVIEW`, `VERIFIED_EXCEPTION`, and non-repeating `SAVED_RECHECK_PENDING` retry recovery).

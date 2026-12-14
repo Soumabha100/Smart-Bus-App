@@ -185,7 +185,9 @@ function mapTripDtoToTicket(
   rankIndex: number
 ): BusTicket {
   const opMeta = OPERATOR_DEFAULTS[dto.operatorId];
-  const displayOperator = opMeta?.displayName ?? dto.operatorName;
+  // Display the actual bus service name from PostgreSQL (e.g. AC31, S-31) rather than operator fallback strings
+  const displayOperator =
+    dto.publishedBusName?.trim() || opMeta?.displayName || dto.operatorName;
   const rating = opMeta?.rating ?? 4.2;
   const reviewsCount = opMeta?.reviewsCount ?? 420;
   const { coachTypeId, coachTypeLabel } = resolveCoachType(dto);
@@ -205,10 +207,16 @@ function mapTripDtoToTicket(
 
   const isGovt = dto.serviceType.toLowerCase() === 'government';
 
+  const isReverseDirection = dto.direction === 'CIRCULAR_REVERSE';
+  const isCircularRoute =
+    isReverseDirection || dto.direction?.toUpperCase() === 'CIRCULAR';
+
   return {
-    id: `${dto.routeId}::${dateIso}`,
+    id: `${dto.routeId}::${dateIso}${isReverseDirection ? '::rev' : ''}`,
     routeId: dto.routeId,
     routeNumber: dto.publicRouteNumber,
+    isReverseDirection,
+    isCircularRoute,
     routeKey,
     operatorId: dto.operatorId,
     operator: displayOperator,

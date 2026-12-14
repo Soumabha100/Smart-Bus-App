@@ -291,13 +291,50 @@ public class BusCatalogService {
     }
 
     public BusRouteDetailDto getRouteDetail(String routeId) {
+        return getRouteDetail(routeId, false);
+    }
+
+    public BusRouteDetailDto getRouteDetail(String routeId, boolean reverse) {
         BusRoute route = routeRepository.findDetailedById(routeId)
             .orElseThrow(() -> new ResourceNotFoundException("Route not found: " + routeId));
 
-        List<BusRouteStop> rawVisits = routeStopRepository.findDetailedByRouteId(routeId);
-        List<RouteStopVisitDto> visits = rawVisits.stream()
-            .map(v -> mapper.toVisitDto(v, route))
-            .toList();
+        boolean isReverseCircular = reverse && "CIRCULAR".equalsIgnoreCase(route.getDirection());
+        List<BusRouteStop> rawVisits = new ArrayList<>(routeStopRepository.findDetailedByRouteId(routeId));
+        var origin = isReverseCircular ? route.getDestinationStop() : route.getOriginStop();
+        var dest = isReverseCircular ? route.getOriginStop() : route.getDestinationStop();
+
+        List<RouteStopVisitDto> visits;
+        if (isReverseCircular) {
+            java.util.Collections.reverse(rawVisits);
+            List<RouteStopVisitDto> reversed = new ArrayList<>(rawVisits.size());
+            for (int i = 0; i < rawVisits.size(); i++) {
+                BusRouteStop v = rawVisits.get(i);
+                BusStop stop = v.getStop();
+                boolean isOrigin = stop.getStopId().equals(origin.getStopId());
+                boolean isTerminus = stop.getStopId().equals(dest.getStopId());
+                // Mirror boarding/drop-off rules cleanly for the return direction of a bidirectional route
+                boolean pickupAllowed = v.isDropoffAllowed();
+                boolean dropoffAllowed = v.isPickupAllowed();
+                reversed.add(new RouteStopVisitDto(
+                    i + 1,
+                    stop.getStopId(),
+                    stop.getStopName(),
+                    stop.getLocality(),
+                    stop.getDistrict(),
+                    stop.getLatitude(),
+                    stop.getLongitude(),
+                    pickupAllowed,
+                    dropoffAllowed,
+                    mapper.formatRole(isOrigin, isTerminus),
+                    mapper.formatBoardingLabel(pickupAllowed, dropoffAllowed)
+                ));
+            }
+            visits = reversed;
+        } else {
+            visits = rawVisits.stream()
+                .map(v -> mapper.toVisitDto(v, route))
+                .toList();
+        }
 
         List<String> notes = new ArrayList<>();
         String coverageStatus = visits.size() >= 2 ? "RECORDED" : "PARTIAL";
@@ -305,29 +342,38 @@ public class BusCatalogService {
             coverageStatus = "PARTIAL";
             notes.add("Intermediate stops and boarding permissions are not itemized in route stop records yet; endpoints and descriptive via corridor are shown.");
         } else {
-            boolean hasOrigin = visits.stream().anyMatch(v -> v.stopId().equals(route.getOriginStop().getStopId()));
-            boolean hasDest = visits.stream().anyMatch(v -> v.stopId().equals(route.getDestinationStop().getStopId()));
+            boolean hasOrigin = visits.stream().anyMatch(v -> v.stopId().equals(origin.getStopId()));
+            boolean hasDest = visits.stream().anyMatch(v -> v.stopId().equals(dest.getStopId()));
             if (!hasOrigin || !hasDest) {
                 coverageStatus = "PARTIAL";
                 notes.add("Some terminal entries are incomplete in the itemized stop sequence.");
             }
         }
 
-        OppositeDirectionDto reverse = findVerifiedOppositeDirection(route);
-        Set<String> originCities = new HashSet<>(cityRepository.findCityIdsByStopId(route.getOriginStop().getStopId()));
-        Set<String> destCities = new HashSet<>(cityRepository.findCityIdsByStopId(route.getDestinationStop().getStopId()));
+        OppositeDirectionDto opposite = findVerifiedOppositeDirection(route);
+        Set<String> originCities = new HashSet<>(cityRepository.findCityIdsByStopId(origin.getStopId()));
+        Set<String> destCities = new HashSet<>(cityRepository.findCityIdsByStopId(dest.getStopId()));
         var bookingHandoff = mapper.resolveBookingHandoff(route, originCities, destCities);
 
         var service = route.getService();
         var op = service != null ? service.getOperator() : null;
-        var origin = route.getOriginStop();
-        var dest = route.getDestinationStop();
+        String effectiveVia = route.getViaSummary();
+        if (isReverseCircular && effectiveVia != null && !effectiveVia.isBlank()) {
+            String[] parts = effectiveVia.split("\\s+-\\s+");
+            if (parts.length > 1) {
+                List<String> list = new ArrayList<>(List.of(parts));
+                java.util.Collections.reverse(list);
+                effectiveVia = String.join(" - ", list);
+            }
+        }
 
         return new BusRouteDetailDto(
             route.getRouteId(),
             route.getPublicRouteNumber(),
             route.getDirection(),
-            mapper.resolveDirectionLabel(dest),
+            "CIRCULAR".equalsIgnoreCase(route.getDirection())
+                ? "Both ways (Circular)"
+                : mapper.resolveDirectionLabel(dest),
             route.getServiceCategory(),
             service != null ? service.getVerificationStatus() : route.getVerificationStatus(),
             route.getSourceId(),
@@ -352,12 +398,12 @@ public class BusCatalogService {
             dest.getStopName(),
             dest.getLocality(),
             dest.getDistrict(),
-            route.getViaSummary(),
+            effectiveVia,
             coverageStatus,
             visits.size(),
             visits,
             notes,
-            reverse,
+            opposite,
             bookingHandoff
         );
     }

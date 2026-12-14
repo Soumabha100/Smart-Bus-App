@@ -78,6 +78,10 @@ export function App() {
                 {/* Sprint 0 System Health */}
                 <Route path="/system-status" element={<SystemStatusPage />} />
 
+                {/* Public Hard-Rejection of reserved admin paths (strictly local-only) */}
+                <Route path="/admin" element={<NotFoundPage />} />
+                <Route path="/admin/*" element={<NotFoundPage />} />
+
                 {/* 404 Fallback */}
                 <Route path="/404" element={<NotFoundPage />} />
                 <Route path="*" element={<Navigate to="/404" replace />} />
