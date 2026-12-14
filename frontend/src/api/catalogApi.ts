@@ -288,9 +288,11 @@ export async function fetchPagedCatalogRoutes(
 
 export async function fetchCatalogRouteDetail(
   routeId: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  reverse = false
 ): Promise<BusRouteDetail> {
-  const response = await fetch(`/api/v1/catalog/routes/${encodeURIComponent(routeId)}`, {
+  const qs = reverse ? '?reverse=true' : '';
+  const response = await fetch(`/api/v1/catalog/routes/${encodeURIComponent(routeId)}${qs}`, {
     method: 'GET',
     headers: { Accept: 'application/json' },
     signal,

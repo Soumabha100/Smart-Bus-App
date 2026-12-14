@@ -1,8 +1,14 @@
 # Environment files and credentials
 .env
 .env.local
+.env.admin*
+!.env.admin.example
+.onego-admin/
 *.pem
 *.key
+*.p12
+*.jks
+backend/src/main/resources/admin-static/
 
 # macOS System Files
 .DS_Store
@@ -11,6 +17,7 @@
 
 # Java & Maven
 target/
+target-admin/
 pom.xml.tag
 pom.xml.releaseBackup
 pom.xml.versionsBackup

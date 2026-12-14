@@ -331,7 +331,8 @@ One Go Bus uses a strict **Light Mode** palette defined in [`frontend/src/index.
 | --- | --- |
 | [`AGENTS.md`](AGENTS.md) | Architectural rules, pinned stack, UI guardrails & AI privacy constraints |
 | [`docs/Docs.md`](docs/Docs.md) | Official brand identity rules & UI design architecture summary |
-| [`docs/PROJECT_LOG.md`](docs/PROJECT_LOG.md) | Chronological engineering log (Phases 0–37) |
+| [`docs/ADMIN_PANEL.md`](docs/ADMIN_PANEL.md) | Developer setup, CLI user lifecycle & operations guide for the localhost-only One Go Bus Admin Console |
+| [`docs/PROJECT_LOG.md`](docs/PROJECT_LOG.md) | Chronological engineering log (Phases 0–50) |
 | [`docs/AGENT_HANDOFF_SUMMARY.md`](docs/AGENT_HANDOFF_SUMMARY.md) | Technical context summary across auth, theme, layout & assets |
 | [`docs/design/onego-light-theme-auth.md`](docs/design/onego-light-theme-auth.md) | Light-mode authentication UI & token specification |
 | [`docs/learning-log/00-sprint-0-foundations.md`](docs/learning-log/00-sprint-0-foundations.md) | Sprint 0 foundational setup notes |

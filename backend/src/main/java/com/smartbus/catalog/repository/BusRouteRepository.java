@@ -20,15 +20,23 @@ public interface BusRouteRepository extends JpaRepository<BusRoute, String> {
         JOIN FETCH r.service s
         JOIN FETCH s.operator op
         WHERE (o.stopId IN :originIds AND d.stopId IN :destIds)
+           OR (UPPER(r.direction) = 'CIRCULAR' AND o.stopId IN :destIds AND d.stopId IN :originIds)
            OR EXISTS (
                SELECT 1 FROM BusRouteStop rs1, BusRouteStop rs2
                WHERE rs1.route.routeId = r.routeId
                  AND rs2.route.routeId = r.routeId
                  AND rs1.stop.stopId IN :originIds
                  AND rs2.stop.stopId IN :destIds
-                 AND rs1.stopSequence < rs2.stopSequence
-                 AND rs1.pickupAllowed = TRUE
-                 AND rs2.dropoffAllowed = TRUE
+                 AND (
+                     (rs1.stopSequence < rs2.stopSequence
+                      AND rs1.pickupAllowed = TRUE
+                      AND rs2.dropoffAllowed = TRUE)
+                     OR
+                     (UPPER(r.direction) = 'CIRCULAR'
+                      AND rs1.stopSequence > rs2.stopSequence
+                      AND (rs1.pickupAllowed = TRUE OR rs1.dropoffAllowed = TRUE)
+                      AND (rs2.dropoffAllowed = TRUE OR rs2.pickupAllowed = TRUE))
+                 )
            )
         ORDER BY s.minFareInr ASC, s.firstDeparture ASC, r.routeId ASC
         """)

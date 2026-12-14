@@ -125,7 +125,13 @@ public class BusCatalogController {
     }
 
     @GetMapping("/routes/{routeId}")
-    public ResponseEntity<BusRouteDetailDto> getRouteDetail(@PathVariable String routeId) {
+    public ResponseEntity<BusRouteDetailDto> getRouteDetail(
+        @PathVariable String routeId,
+        @RequestParam(defaultValue = "false") boolean reverse
+    ) {
+        if (reverse) {
+            return ResponseEntity.ok(catalogService.getRouteDetail(routeId, true));
+        }
         return ResponseEntity.ok(catalogService.getRouteDetail(routeId));
     }
 

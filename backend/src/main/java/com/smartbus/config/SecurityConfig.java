@@ -25,9 +25,14 @@ import java.util.List;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+    private final PublicAdminBlockFilter publicAdminBlockFilter;
 
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
+    public SecurityConfig(
+        JwtAuthenticationFilter jwtAuthenticationFilter,
+        PublicAdminBlockFilter publicAdminBlockFilter
+    ) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
+        this.publicAdminBlockFilter = publicAdminBlockFilter;
     }
 
     @Bean
@@ -49,6 +54,7 @@ public class SecurityConfig {
                 session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
+                .requestMatchers("/admin", "/admin/**", "/api/v1/admin/**").denyAll()
                 .requestMatchers(
                     "/api/v1/auth/**",
                     "/api/v1/system/**",
@@ -63,7 +69,8 @@ public class SecurityConfig {
                 ).permitAll()
                 .anyRequest().authenticated()
             )
-            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+            .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+            .addFilterBefore(publicAdminBlockFilter, JwtAuthenticationFilter.class);
 
         return http.build();
     }
